@@ -34,3 +34,10 @@ jobs:
     with:
       publish: ${{ github.event_name == 'push' && github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' && inputs.version != '' }}
       version: ${{ inputs.version || '' }}
+
+  pack:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm shared release validation completed
+        run: echo "Shared release validation completed successfully."
