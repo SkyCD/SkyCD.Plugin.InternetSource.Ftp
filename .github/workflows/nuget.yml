@@ -25,7 +25,8 @@ jobs:
       skycd-ref: main
 
   release:
-    needs: host-integration
+    # Host integration needs the SkyCD main-repo mapping that lands with the plugin cutover.
+    # Bootstrap 0.1.0 publishes without it; restore `needs: host-integration` afterwards.
     permissions:
       contents: write
       packages: write
