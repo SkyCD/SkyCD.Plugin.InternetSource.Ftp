@@ -1,6 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
+using SkyCD.SDK.Capabilities.Storage;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
@@ -12,51 +15,84 @@ public sealed class SftpHostKeyStoreTests : IDisposable
     private string StorePath => Path.Combine(directory, "sftp-known-hosts.json");
 
     [Fact]
-    public void Find_EmptyStore_ReturnsNull()
+    public void FileStore_Find_EmptyStore_ReturnsNull()
     {
-        Assert.Null(new SftpHostKeyStore(StorePath).Find("example.com", 22));
+        Assert.Null(new SftpHostKeyFileStore(StorePath).Find("example.com", 22));
     }
 
     [Fact]
-    public void Trust_PersistsTheRecordAndMatchesHostCaseInsensitively()
+    public void FileStore_Trust_PersistsTheRecordAndMatchesHostCaseInsensitively()
     {
-        var store = new SftpHostKeyStore(StorePath);
+        var store = new SftpHostKeyFileStore(StorePath);
         store.Trust("Example.COM", 22, new SftpHostKeyInfo("SHA256:abc", "ssh-ed25519"));
 
-        var record = new SftpHostKeyStore(StorePath).Find("example.com", 22);
+        var record = new SftpHostKeyFileStore(StorePath).Find("example.com", 22);
 
         Assert.NotNull(record);
-        Assert.Equal("SHA256:abc", record.Fingerprint);
+        Assert.Equal("SHA256:abc", record!.Fingerprint);
         Assert.Equal("ssh-ed25519", record.KeyName);
         Assert.Equal(22, record.Port);
     }
 
     [Fact]
-    public void Trust_SameEndpointTwice_ReplacesInsteadOfDuplicating()
+    public void StorageStore_TrustMatchesCaseInsensitivelyAndReplacesTheSameEndpoint()
     {
-        var store = new SftpHostKeyStore(StorePath);
-        store.Trust("example.com", 22, new SftpHostKeyInfo("SHA256:old", "ssh-rsa"));
+        var store = new SftpHostKeyStorageStore(new InMemoryPluginCollection());
+        store.Trust("Example.COM", 22, new SftpHostKeyInfo("SHA256:old", "ssh-rsa"));
         store.Trust("example.com", 22, new SftpHostKeyInfo("SHA256:new", "ssh-ed25519"));
 
-        Assert.Equal("SHA256:new", store.Find("example.com", 22)!.Fingerprint);
-        Assert.True(store.Remove("example.com", 22));
-        Assert.Null(store.Find("example.com", 22));
+        var record = store.Find("example.com", 22);
+
+        Assert.NotNull(record);
+        Assert.Equal("SHA256:new", record!.Fingerprint);
+        Assert.Equal(22, record.Port);
     }
 
     [Fact]
-    public void Find_DoesNotMatchOtherPortsOrHosts()
+    public void StorageStore_DoesNotMatchOtherPortsOrHostsAndRemovesOnlyTheMatch()
     {
-        var store = new SftpHostKeyStore(StorePath);
+        var store = new SftpHostKeyStorageStore(new InMemoryPluginCollection());
         store.Trust("example.com", 22, new SftpHostKeyInfo("SHA256:abc", "ssh-rsa"));
 
         Assert.Null(store.Find("example.com", 2222));
         Assert.Null(store.Find("other.com", 22));
+        Assert.True(store.Remove("EXAMPLE.com", 22));
+        Assert.False(store.Remove("example.com", 22));
+    }
+
+    [Fact]
+    public void StorageStore_SurvivesWhenRebuiltOverTheSameCollection()
+    {
+        var collection = new InMemoryPluginCollection();
+        new SftpHostKeyStorageStore(collection).Trust("example.com", 22, new SftpHostKeyInfo("SHA256:abc", "ssh-ed25519"));
+
+        var record = new SftpHostKeyStorageStore(collection).Find("example.com", 22);
+
+        Assert.NotNull(record);
+        Assert.Equal("SHA256:abc", record!.Fingerprint);
+    }
+
+    [Fact]
+    public void MigrateFrom_ImportsLegacyKeysOnceAndDoesNotDuplicate()
+    {
+        var legacy = new SftpHostKeyFileStore(StorePath);
+        legacy.Trust("example.com", 22, new SftpHostKeyInfo("SHA256:abc", "ssh-rsa"));
+        legacy.Trust("other.com", 22, new SftpHostKeyInfo("SHA256:def", "ssh-ed25519"));
+
+        var collection = new InMemoryPluginCollection();
+        var store = new SftpHostKeyStorageStore(collection);
+        store.MigrateFrom(legacy);
+        store.MigrateFrom(legacy);
+
+        Assert.Equal("SHA256:abc", store.Find("example.com", 22)!.Fingerprint);
+        Assert.Equal("SHA256:def", store.Find("other.com", 22)!.Fingerprint);
+        Assert.Equal(2, collection.Documents.Count);
     }
 
     [Fact]
     public void Evaluate_UnknownTrustedAndChangedFollowTheStore()
     {
-        var service = new SftpHostKeyService(new SftpHostKeyStore(StorePath), (_, _, _) => throw new InvalidOperationException());
+        var service = new SftpHostKeyService(new SftpHostKeyStorageStore(new InMemoryPluginCollection()), (_, _, _) => throw new InvalidOperationException());
 
         Assert.Equal(SftpHostKeyState.Unknown, service.Evaluate("example.com", 22, "SHA256:abc"));
 
@@ -69,7 +105,7 @@ public sealed class SftpHostKeyStoreTests : IDisposable
     public void FetchHostKey_ReturnsThePresentedKeyWithoutPersistingTrust()
     {
         var presented = new SftpHostKeyInfo("SHA256:probe", "ssh-ed25519");
-        var service = new SftpHostKeyService(new SftpHostKeyStore(StorePath), (_, _, _) => presented);
+        var service = new SftpHostKeyService(new SftpHostKeyStorageStore(new InMemoryPluginCollection()), (_, _, _) => presented);
 
         var fetched = service.FetchHostKey("example.com", 22, default);
 
@@ -83,5 +119,22 @@ public sealed class SftpHostKeyStoreTests : IDisposable
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private sealed class InMemoryPluginCollection : IPluginCollection
+    {
+        public Dictionary<string, IReadOnlyDictionary<string, object?>> Documents { get; } = new(StringComparer.Ordinal);
+
+        public string Name => "sftp-known-hosts";
+
+        public PluginDocumentRecord? Get(string id) =>
+            Documents.TryGetValue(id, out var fields) ? new PluginDocumentRecord(id, fields) : null;
+
+        public IReadOnlyList<PluginDocumentRecord> GetAll() =>
+            Documents.Select(pair => new PluginDocumentRecord(pair.Key, pair.Value)).ToList();
+
+        public void Upsert(string id, IReadOnlyDictionary<string, object?> fields) => Documents[id] = fields;
+
+        public void Delete(string id) => Documents.Remove(id);
     }
 }
