@@ -20,6 +20,7 @@
         <PackageReference Include="FluentFTP" Version="55.1.0"/>
         <PackageReference Include="SSH.NET" Version="2026.0.1"/>
         <InternalsVisibleTo Include="SkyCD.Plugin.InternetSource.Ftp.Tests"/>
+        <InternalsVisibleTo Include="SkyCD.App.Tests"/>
         <AssemblyMetadata Include="AuthorUrl" Value="https://sourceforge.net/projects/skycd/"/>
     </ItemGroup>
     <ItemGroup>
