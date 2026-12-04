@@ -1,0 +1,35 @@
+name: Plugin NuGet
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published marketplace version to mirror to GitHub Packages
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  host-integration:
+    uses: SkyCD/SkyCD/.github/workflows/plugin-host-tests.yml@main
+    with:
+      plugin-ref: ${{ inputs.version && format('v{0}', inputs.version) || github.ref }}
+      skycd-ref: main
+
+  release:
+    needs: host-integration
+    permissions:
+      contents: write
+      packages: write
+    uses: SkyCD/SkyCD/.github/workflows/plugin-release.yml@main
+    with:
+      publish: ${{ github.event_name == 'push' && github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' && inputs.version != '' }}
+      version: ${{ inputs.version || '' }}

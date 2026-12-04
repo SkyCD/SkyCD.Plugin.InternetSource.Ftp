@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sdk="clr-namespace:SkyCD.SDK.Capabilities.Sources;assembly=SkyCD.SDK"
+             x:Class="SkyCD.Plugin.InternetSource.Ftp.Views.FtpConnectionFields"
+             x:DataType="sdk:IRemoteConnectionTlsSettings"
+             x:CompileBindings="True">
+    <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="130" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="TLS mode" VerticalAlignment="Center" />
+        <ComboBox Grid.Column="1"
+                  AutomationProperties.Name="TLS mode"
+                  ItemsSource="{Binding TlsModeNames}" SelectedIndex="{Binding TlsModeIndex}" />
+    </Grid>
+</UserControl>

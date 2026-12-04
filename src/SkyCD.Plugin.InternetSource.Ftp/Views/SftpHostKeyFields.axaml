@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:avaloniaConverters="using:Avalonia.Data.Converters"
+             xmlns:views="clr-namespace:SkyCD.Plugin.InternetSource.Ftp.Views"
+             x:Class="SkyCD.Plugin.InternetSource.Ftp.Views.SftpHostKeyFields"
+             x:DataType="views:SftpHostKeyFieldsViewModel"
+             x:CompileBindings="True">
+    <StackPanel Spacing="4">
+        <Grid ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="130" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Host key" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Text="{Binding HostKeyFingerprint, Mode=OneWay}" IsReadOnly="True"
+                     AutomationProperties.Name="Host key" />
+            <WrapPanel Grid.Row="1" Grid.Column="1" HorizontalAlignment="Right" Orientation="Horizontal"
+                       ItemSpacing="8" LineSpacing="4">
+                <Button Content="Check" Command="{Binding CheckHostKeyCommand}" />
+                <Button Content="{Binding HostKeyTrustButtonLabel}"
+                        Command="{Binding TrustHostKeyCommand}" IsVisible="{Binding IsTrustAvailable}" />
+            </WrapPanel>
+        </Grid>
+        <TextBlock Text="{Binding HostKeyStatus}" TextWrapping="Wrap"
+                   IsVisible="{Binding HostKeyStatus, Converter={x:Static avaloniaConverters:StringConverters.IsNotNullOrEmpty}}" />
+    </StackPanel>
+</UserControl>
