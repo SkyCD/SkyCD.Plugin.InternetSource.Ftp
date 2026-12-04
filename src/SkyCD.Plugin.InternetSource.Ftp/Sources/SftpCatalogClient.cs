@@ -21,12 +21,25 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector
 {
     private readonly SftpHostKeyService hostKeys;
 
-    public SftpCatalogConnector() : this(new SftpHostKeyService(SftpHostKeyStore.Default, ProbeServer))
+    public SftpCatalogConnector() : this(new SftpHostKeyService(SftpHostKeyFileStore.Default, ProbeServer))
     {
     }
 
     internal SftpCatalogConnector(SftpHostKeyService hostKeys) =>
         this.hostKeys = hostKeys ?? throw new ArgumentNullException(nameof(hostKeys));
+
+    /// <summary>
+    /// Moves host-key persistence onto the host's application-scoped plugin storage so trust survives restarts
+    /// and is independent of the open catalog. Any keys already trusted in the legacy JSON file are migrated once.
+    /// </summary>
+    internal void UseAppStorage(SkyCD.SDK.Capabilities.Storage.IPluginAppStorageApi storage)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+
+        var store = new SftpHostKeyStorageStore(storage.OpenCollection("sftp-known-hosts"));
+        store.MigrateFrom(SftpHostKeyFileStore.Default);
+        hostKeys.UseStore(store);
+    }
 
     internal static SftpHostKeyInfo ProbeServer(string host, int port, CancellationToken cancellationToken)
     {

@@ -18,7 +18,7 @@ public sealed class SftpHostKeyFieldsViewModelTests : IDisposable
     [Fact]
     public async Task CheckAndTrust_IsExplicitAndPersistent()
     {
-        var service = new SftpHostKeyService(new SftpHostKeyStore(StorePath), (_, _, _) =>
+        var service = new SftpHostKeyService(new SftpHostKeyFileStore(StorePath), (_, _, _) =>
             new SftpHostKeyInfo("SHA256:probe", "ssh-ed25519"));
         using var endpoint = new FakeEndpoint { Host = "example.com", Port = 22 };
         using var fields = new SftpHostKeyFieldsViewModel(endpoint, service);
@@ -42,7 +42,7 @@ public sealed class SftpHostKeyFieldsViewModelTests : IDisposable
     [Fact]
     public async Task ChangedHostKey_OffersReplacement()
     {
-        var service = new SftpHostKeyService(new SftpHostKeyStore(StorePath), (_, _, _) =>
+        var service = new SftpHostKeyService(new SftpHostKeyFileStore(StorePath), (_, _, _) =>
             new SftpHostKeyInfo("SHA256:new", "ssh-ed25519"));
         service.Trust("example.com", 22, new SftpHostKeyInfo("SHA256:old", "ssh-rsa"));
         using var endpoint = new FakeEndpoint { Host = "example.com", Port = 22 };
@@ -58,7 +58,7 @@ public sealed class SftpHostKeyFieldsViewModelTests : IDisposable
     [Fact]
     public void EndpointChange_ResetsThePresentedKey()
     {
-        var service = new SftpHostKeyService(new SftpHostKeyStore(StorePath), (_, _, _) => throw new InvalidOperationException());
+        var service = new SftpHostKeyService(new SftpHostKeyFileStore(StorePath), (_, _, _) => throw new InvalidOperationException());
         service.Trust("example.com", 22, new SftpHostKeyInfo("SHA256:old", "ssh-rsa"));
         using var endpoint = new FakeEndpoint { Host = "example.com", Port = 22 };
         using var fields = new SftpHostKeyFieldsViewModel(endpoint, service);
