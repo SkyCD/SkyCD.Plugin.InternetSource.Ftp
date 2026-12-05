@@ -22,6 +22,12 @@ jobs:
       NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: SkyCD/SkyCD
+          ref: f8600f6b6fd00925ecfe3dcec5260fb5f7c3546d
+          path: .host/SkyCD
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -33,7 +39,7 @@ jobs:
             Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
           if (-not $project) { throw "Plugin project not found for $pluginId." }
 
-          $tests = @(Get-ChildItem -Path . -Recurse -File -Filter '*.Tests.csproj' |
+          $tests = @(Get-ChildItem -LiteralPath tests -Recurse -File -Filter '*.Tests.csproj' |
             Sort-Object FullName)
           if ($tests.Count -eq 0) {
             dotnet build $project --configuration Release

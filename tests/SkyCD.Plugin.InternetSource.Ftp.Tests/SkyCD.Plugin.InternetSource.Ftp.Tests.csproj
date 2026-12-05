@@ -14,5 +14,8 @@
     <ItemGroup>
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]"/>
         <ProjectReference Include="../../src/SkyCD.Plugin.InternetSource.Ftp/SkyCD.Plugin.InternetSource.Ftp.csproj" />
+        <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.Presentation/SkyCD.Presentation.csproj" />
+        <ProjectReference Include="$(SkyCDHostRoot)/tests/SkyCD.TestSupport/SkyCD.TestSupport.csproj" />
+        <PackageReference Include="FxSsh" Version="1.4.0" />
     </ItemGroup>
 </Project>
