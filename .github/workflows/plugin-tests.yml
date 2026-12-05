@@ -22,6 +22,12 @@ jobs:
       NuGetPackageSourceCredentials_skycd: Username=${{ github.actor }};Password=${{ secrets.GITHUB_TOKEN }};ValidAuthenticationTypes=Basic
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: SkyCD/SkyCD
+          ref: f8600f6b6fd00925ecfe3dcec5260fb5f7c3546d
+          path: .host/SkyCD
+          persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
