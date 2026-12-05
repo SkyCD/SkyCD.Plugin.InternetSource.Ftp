@@ -16,6 +16,19 @@ public sealed class FtpRemoteListingMapperTests
 
     private static readonly DateTime Stamp = new(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc);
 
+    [Theory]
+    [InlineData("music")]
+    [InlineData(" music")]
+    [InlineData("music ")]
+    public void Map_PreservesSignificantSpacesInNamesAndPaths(string name)
+    {
+        var entry = Assert.Single(FtpRemoteListingMapper.Map(
+            [new FtpListItem { Name = name, FullName = "/" + name, Type = FtpObjectType.Directory }], "/"));
+
+        Assert.Equal(name, entry.Name);
+        Assert.Equal("/" + name, entry.FullName);
+    }
+
     [Fact]
     public void Map_SkipsSelfAndParentDirectoryRecords()
     {
