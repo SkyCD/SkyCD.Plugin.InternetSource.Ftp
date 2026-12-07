@@ -31,7 +31,7 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector
     internal SftpCatalogConnector(SftpHostKeyService hostKeys, IPluginIconResolver iconResolver)
     {
         this.hostKeys = hostKeys ?? throw new ArgumentNullException(nameof(hostKeys));
-        this.iconResolver = iconResolver ?? throw new ArgumentNullException(nameof(iconResolver));
+        this.iconResolver = iconResolver;
     }
 
     /// <summary>
