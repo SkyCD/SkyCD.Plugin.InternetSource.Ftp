@@ -259,7 +259,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
 
         public Func<Exception>? ConnectFailure { get; init; }
 
-        public object Icon { get; } = new();
+        public object Icon { get; } = new Avalonia.Media.DrawingImage();
 
         public string Scheme => "sftp";
 

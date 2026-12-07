@@ -1,5 +1,6 @@
-using Avalonia.Media;
 using System.Linq;
+using Avalonia.Media;
+using SkyCD.SDK.Services;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Presentation.Scanning;
@@ -17,9 +18,10 @@ public sealed class RemoteCatalogProviderTests
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(FtpInternetSource).Assembly);
         Assert.Equal("SkyCD.Plugin.InternetSource.Ftp", plugin.Id);
         var provider = Assert.Single(plugin.Capabilities.OfType<IRemoteCatalogConnectorProvider>());
-        var icons = provider.Connectors.Select(connector => Assert.IsAssignableFrom<IImage>(connector.Icon)).ToArray();
-        Assert.All(icons, icon => Assert.True(icon.Size.Width > 0 && icon.Size.Height > 0));
-        Assert.Equal(icons.Length, icons.Distinct().Count());
+        var resolver = new RecordingIconResolver();
+        var icons = new FtpInternetSource(resolver).Connectors.Select(connector => connector.Icon).ToArray();
+        Assert.All(icons, icon => Assert.Same(resolver.Image, icon));
+        Assert.Equal(["📂", "🔒", "🔑"], resolver.Requests);
         Assert.Collection(provider.Connectors,
             connector => Assert.Equal("ftp", connector.Scheme),
             connector => Assert.Equal("ftps", connector.Scheme),
@@ -49,4 +51,19 @@ public sealed class RemoteCatalogProviderTests
         Assert.Equal(RemoteTlsMode.Implicit, ftps.DefaultTlsMode);
         Assert.Equal(RemoteTlsMode.Off, RemoteCatalogProviderRegistry.Default.Get("ftp").DefaultTlsMode);
     }
+    private sealed class RecordingIconResolver : IPluginIconResolver
+    {
+        public DrawingImage Image { get; } = new();
+
+        public System.Collections.Generic.List<string> Requests { get; } = [];
+
+        public object ResolveEmoji(string emoji)
+        {
+            Requests.Add(emoji);
+            return Image;
+        }
+
+        public object ResolveImage(byte[] encodedImage) => throw new System.NotSupportedException();
+    }
+
 }
