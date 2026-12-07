@@ -145,7 +145,7 @@ public sealed class SftpRemoteListingMapperTests
         Assert.Equal(parent, entry.DirectoryPath);
         Assert.Equal(path, entry.FullName);
         Assert.Equal(path, entry.VisitedIdentity);
-        Assert.Equal(path, new SftpCatalogConnector().NormalizePath(entry.FullName));
+        Assert.Equal(path, new SftpCatalogConnector(RemoteCatalogTestSetup.Icons).NormalizePath(entry.FullName));
     }
 
     private sealed class FakeSftpFile : ISftpFile

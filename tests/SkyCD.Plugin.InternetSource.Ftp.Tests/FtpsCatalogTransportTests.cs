@@ -52,7 +52,7 @@ public sealed class FtpsCatalogTransportTests
         };
 
     private static FtpCatalogConnector TrustingConnector(LocalFtpServer server) =>
-        new("ftps", 990, RemoteTlsMode.Implicit, TrustCertificate(server.Certificate!));
+        new("ftps", 990, RemoteTlsMode.Implicit, RemoteCatalogTestSetup.Icons, TrustCertificate(server.Certificate!));
 
     private static void AssertTarget(RemoteTlsException exception, int port) =>
         Assert.Equal($"127.0.0.1:{port}", exception.Target);
@@ -177,7 +177,7 @@ public sealed class FtpsCatalogTransportTests
 
         // The production connector validates against the system trust store: the fixture's
         // self-signed certificate must be rejected, never accepted silently.
-        var connector = new FtpCatalogConnector();
+        var connector = new FtpCatalogConnector(RemoteCatalogTestSetup.Icons);
         var exception = Assert.Throws<RemoteCertificateValidationException>(() =>
             connector.Connect(Location(server.Port), Credentials(), CancellationToken.None));
 

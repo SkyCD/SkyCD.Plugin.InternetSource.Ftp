@@ -8,6 +8,7 @@ using Renci.SshNet;
 using Renci.SshNet.Common;
 using Renci.SshNet.Sftp;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -20,13 +21,18 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 public sealed class SftpCatalogConnector : IRemoteCatalogConnector
 {
     private readonly SftpHostKeyService hostKeys;
+    private readonly IPluginIconResolver iconResolver;
 
-    public SftpCatalogConnector() : this(new SftpHostKeyService(SftpHostKeyFileStore.Default, ProbeServer))
+    public SftpCatalogConnector(IPluginIconResolver iconResolver)
+        : this(new SftpHostKeyService(SftpHostKeyFileStore.Default, ProbeServer), iconResolver)
     {
     }
 
-    internal SftpCatalogConnector(SftpHostKeyService hostKeys) =>
+    internal SftpCatalogConnector(SftpHostKeyService hostKeys, IPluginIconResolver iconResolver)
+    {
         this.hostKeys = hostKeys ?? throw new ArgumentNullException(nameof(hostKeys));
+        this.iconResolver = iconResolver ?? throw new ArgumentNullException(nameof(iconResolver));
+    }
 
     /// <summary>
     /// Moves host-key persistence onto the host's application-scoped plugin storage so trust survives restarts
@@ -83,6 +89,8 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector
     }
 
     internal SftpHostKeyService HostKeys => hostKeys;
+
+    public object Icon => iconResolver.ResolveEmoji("🔑");
 
     public string Scheme => "sftp";
 

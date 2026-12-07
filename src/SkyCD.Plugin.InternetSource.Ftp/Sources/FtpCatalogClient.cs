@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using FluentFTP;
 using FluentFTP.Exceptions;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -23,8 +24,10 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
     private readonly int defaultPort;
     private readonly RemoteTlsMode defaultTlsMode;
     private readonly FtpSslValidation? certificateValidation;
+    private readonly IPluginIconResolver iconResolver;
 
-    public FtpCatalogConnector() : this("ftp", 21, RemoteTlsMode.Off)
+    public FtpCatalogConnector(IPluginIconResolver iconResolver)
+        : this("ftp", 21, RemoteTlsMode.Off, iconResolver)
     {
     }
 
@@ -37,13 +40,17 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
         string scheme,
         int defaultPort,
         RemoteTlsMode defaultTlsMode,
+        IPluginIconResolver iconResolver,
         FtpSslValidation? certificateValidation = null)
     {
         this.scheme = scheme;
         this.defaultPort = defaultPort;
         this.defaultTlsMode = defaultTlsMode;
         this.certificateValidation = certificateValidation;
+        this.iconResolver = iconResolver ?? throw new ArgumentNullException(nameof(iconResolver));
     }
+
+    public object Icon => iconResolver.ResolveEmoji(scheme == "ftps" ? "🔒" : "📂");
 
     public string Scheme => scheme;
 

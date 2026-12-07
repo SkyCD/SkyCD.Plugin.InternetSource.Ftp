@@ -74,7 +74,7 @@ public sealed class SftpCatalogTransportTests
         using var hostKeys = new TempHostKeys();
         hostKeys.Trust(server);
 
-        var connector = new SftpCatalogConnector(hostKeys.Service);
+        var connector = new SftpCatalogConnector(hostKeys.Service, RemoteCatalogTestSetup.Icons);
         using var session = connector.Connect(Location(server.Port), Credentials(), CancellationToken.None);
 
         var nested = session.ListDirectory("/nested");
@@ -114,7 +114,7 @@ public sealed class SftpCatalogTransportTests
         server.SeedLink("/nested/cycle", "cycle");
         using var hostKeys = new TempHostKeys();
         hostKeys.Trust(server);
-        var connector = new SftpCatalogConnector(hostKeys.Service);
+        var connector = new SftpCatalogConnector(hostKeys.Service, RemoteCatalogTestSetup.Icons);
         using var session = connector.Connect(Location(server.Port), Credentials(), CancellationToken.None);
 
         var entries = session.ListDirectory("/nested");
@@ -163,7 +163,7 @@ public sealed class SftpCatalogTransportTests
         var keyPath = workspace.GetPath("id_rsa.pem");
         File.WriteAllText(keyPath, KeyGenerator.GenerateRsaKeyPem(2048));
 
-        var connector = new SftpCatalogConnector(hostKeys.Service);
+        var connector = new SftpCatalogConnector(hostKeys.Service, RemoteCatalogTestSetup.Icons);
         using var session = connector.Connect(
             Location(server.Port),
             new RemoteCredentials(Username, null, anonymous: false, RemoteAuthMethod.PrivateKey, keyPath, null),
@@ -182,7 +182,7 @@ public sealed class SftpCatalogTransportTests
         using var hostKeys = new TempHostKeys();
         hostKeys.Trust(server);
 
-        var connector = new SftpCatalogConnector(hostKeys.Service);
+        var connector = new SftpCatalogConnector(hostKeys.Service, RemoteCatalogTestSetup.Icons);
         const string wrongPassword = "wrong-secret-9234";
         var exception = Assert.Throws<RemoteAuthenticationException>(() =>
             connector.Connect(Location(server.Port), Credentials(wrongPassword), CancellationToken.None));
@@ -200,7 +200,7 @@ public sealed class SftpCatalogTransportTests
         using var server = new ScriptedSftpServer();
         using var hostKeys = new TempHostKeys();
 
-        var connector = new SftpCatalogConnector(hostKeys.Service);
+        var connector = new SftpCatalogConnector(hostKeys.Service, RemoteCatalogTestSetup.Icons);
         var exception = Assert.Throws<RemoteHostKeyException>(() =>
             connector.Connect(Location(server.Port), Credentials(), CancellationToken.None));
 
@@ -223,7 +223,7 @@ public sealed class SftpCatalogTransportTests
         var wrong = new SftpHostKeyInfo("SHA256:" + Convert.ToBase64String(new byte[32]).TrimEnd('='), "rsa-sha2-256");
         hostKeys.Service.Trust("127.0.0.1", server.Port, wrong);
 
-        var connector = new SftpCatalogConnector(hostKeys.Service);
+        var connector = new SftpCatalogConnector(hostKeys.Service, RemoteCatalogTestSetup.Icons);
         var exception = Assert.Throws<RemoteHostKeyException>(() =>
             connector.Connect(Location(server.Port), Credentials(), CancellationToken.None));
 
@@ -245,7 +245,7 @@ public sealed class SftpCatalogTransportTests
         using var hostKeys = new TempHostKeys();
         hostKeys.Trust(server);
 
-        var connector = new SftpCatalogConnector(hostKeys.Service);
+        var connector = new SftpCatalogConnector(hostKeys.Service, RemoteCatalogTestSetup.Icons);
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
 
@@ -261,7 +261,7 @@ public sealed class SftpCatalogTransportTests
         using var hostKeys = new TempHostKeys();
         hostKeys.Trust(server);
 
-        var connector = new SftpCatalogConnector(hostKeys.Service);
+        var connector = new SftpCatalogConnector(hostKeys.Service, RemoteCatalogTestSetup.Icons);
         using var session = connector.Connect(Location(server.Port), Credentials(), CancellationToken.None);
         Assert.Contains(session.ListDirectory("/nested"), entry => entry.Name == "child");
 
