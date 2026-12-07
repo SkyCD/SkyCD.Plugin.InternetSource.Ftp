@@ -8,6 +8,7 @@ using FluentFTP;
 using FluentFTP.Exceptions;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using Avalonia.Media;
+using SkyCD.Plugin.InternetSource.Ftp.Icons;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -46,21 +47,11 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
         this.certificateValidation = certificateValidation;
     }
 
-    private static readonly DrawingImage UploadFolderIcon = new(
-        new GeometryDrawing
-        {
-            Pen = new Pen(Brushes.Gray, 1.8),
-            Geometry = PathGeometry.Parse("M3,7 V5 H9 L11,7 H21 V20 H3 Z M12,17 V10 M9,13 L12,10 L15,13"),
-        });
+    private static readonly Lazy<IImage> OpenFolderIcon = new(() => TwemojiIcons.Load("open-file-folder"));
 
-    private static readonly DrawingImage LockIcon = new(
-        new GeometryDrawing
-        {
-            Pen = new Pen(Brushes.Gray, 1.8),
-            Geometry = PathGeometry.Parse("M5,10 H19 V21 H5 Z M8,10 V6 A4,4 0 0 1 16,6 V10 M12,14 V17"),
-        });
+    private static readonly Lazy<IImage> LockIcon = new(() => TwemojiIcons.Load("locked"));
 
-    public object Icon => scheme == "ftps" ? LockIcon : UploadFolderIcon;
+    public object Icon => scheme == "ftps" ? LockIcon.Value : OpenFolderIcon.Value;
 
     public string Scheme => scheme;
 
