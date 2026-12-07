@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using System.Linq;
 using SkyCD.Plugin.Runtime.Factories;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
@@ -16,6 +17,8 @@ public sealed class RemoteCatalogProviderTests
         var plugin = new DiscoveredPluginFactory().BuildFromAssembly(typeof(FtpInternetSource).Assembly);
         Assert.Equal("SkyCD.Plugin.InternetSource.Ftp", plugin.Id);
         var provider = Assert.Single(plugin.Capabilities.OfType<IRemoteCatalogConnectorProvider>());
+        var icons = provider.Connectors.Select(connector => Assert.IsAssignableFrom<IImage>(connector.Icon)).ToArray();
+        Assert.Equal(icons.Length, icons.Distinct().Count());
         Assert.Collection(provider.Connectors,
             connector => Assert.Equal("ftp", connector.Scheme),
             connector => Assert.Equal("ftps", connector.Scheme),

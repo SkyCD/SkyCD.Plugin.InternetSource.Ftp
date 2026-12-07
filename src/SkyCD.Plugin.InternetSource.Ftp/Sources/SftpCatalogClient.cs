@@ -8,6 +8,7 @@ using Renci.SshNet;
 using Renci.SshNet.Common;
 using Renci.SshNet.Sftp;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using Avalonia.Media;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -83,6 +84,15 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector
     }
 
     internal SftpHostKeyService HostKeys => hostKeys;
+
+    private static readonly DrawingImage KeyIcon = new(
+        new GeometryDrawing
+        {
+            Pen = new Pen(Brushes.Gray, 1.8),
+            Geometry = PathGeometry.Parse("M13,11 A5,5 0 1 1 17,15 L10,22 H5 V18 H8 V15 H10 Z M18,8 H19"),
+        });
+
+    public object Icon => KeyIcon;
 
     public string Scheme => "sftp";
 

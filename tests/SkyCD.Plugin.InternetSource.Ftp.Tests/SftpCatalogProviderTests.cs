@@ -259,6 +259,8 @@ public sealed class SftpCatalogProviderTests : IDisposable
 
         public Func<Exception>? ConnectFailure { get; init; }
 
+        public object Icon { get; } = new();
+
         public string Scheme => "sftp";
 
         public int DefaultPort => 22;
