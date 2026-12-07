@@ -20,9 +20,9 @@ public sealed class FtpInternetSource : IRemoteCatalogConnectorProvider, IRemote
     {
         Connectors =
         [
-            new FtpCatalogConnector() { IconResolver = iconResolver },
-            new FtpCatalogConnector("ftps", 990, RemoteTlsMode.Implicit) { IconResolver = iconResolver },
-            new SftpCatalogConnector() { IconResolver = iconResolver },
+            new FtpCatalogConnector(iconResolver),
+            new FtpCatalogConnector("ftps", 990, RemoteTlsMode.Implicit, iconResolver: iconResolver),
+            new SftpCatalogConnector(iconResolver),
         ];
     }
 

@@ -24,8 +24,14 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
     private readonly int defaultPort;
     private readonly RemoteTlsMode defaultTlsMode;
     private readonly FtpSslValidation? certificateValidation;
+    private readonly IPluginIconResolver? iconResolver;
 
-    public FtpCatalogConnector() : this("ftp", 21, RemoteTlsMode.Off)
+    public FtpCatalogConnector() : this(null)
+    {
+    }
+
+    internal FtpCatalogConnector(IPluginIconResolver? iconResolver)
+        : this("ftp", 21, RemoteTlsMode.Off, iconResolver: iconResolver)
     {
     }
 
@@ -38,17 +44,17 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
         string scheme,
         int defaultPort,
         RemoteTlsMode defaultTlsMode,
-        FtpSslValidation? certificateValidation = null)
+        FtpSslValidation? certificateValidation = null,
+        IPluginIconResolver? iconResolver = null)
     {
         this.scheme = scheme;
         this.defaultPort = defaultPort;
         this.defaultTlsMode = defaultTlsMode;
         this.certificateValidation = certificateValidation;
+        this.iconResolver = iconResolver;
     }
 
-    internal IPluginIconResolver? IconResolver { private get; init; }
-
-    public object Icon => (IconResolver ?? throw new PluginIconResolutionException(Scheme))
+    public object Icon => (iconResolver ?? throw new PluginIconResolutionException(Scheme))
         .ResolveEmoji(scheme == "ftps" ? "🔒" : "📂");
 
     public string Scheme => scheme;

@@ -21,13 +21,22 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 public sealed class SftpCatalogConnector : IRemoteCatalogConnector
 {
     private readonly SftpHostKeyService hostKeys;
+    private readonly IPluginIconResolver? iconResolver;
 
-    public SftpCatalogConnector() : this(new SftpHostKeyService(SftpHostKeyFileStore.Default, ProbeServer))
+    public SftpCatalogConnector() : this(iconResolver: null)
     {
     }
 
-    internal SftpCatalogConnector(SftpHostKeyService hostKeys) =>
+    internal SftpCatalogConnector(IPluginIconResolver? iconResolver)
+        : this(new SftpHostKeyService(SftpHostKeyFileStore.Default, ProbeServer), iconResolver)
+    {
+    }
+
+    internal SftpCatalogConnector(SftpHostKeyService hostKeys, IPluginIconResolver? iconResolver = null)
+    {
         this.hostKeys = hostKeys ?? throw new ArgumentNullException(nameof(hostKeys));
+        this.iconResolver = iconResolver;
+    }
 
     /// <summary>
     /// Moves host-key persistence onto the host's application-scoped plugin storage so trust survives restarts
@@ -85,9 +94,7 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector
 
     internal SftpHostKeyService HostKeys => hostKeys;
 
-    internal IPluginIconResolver? IconResolver { private get; init; }
-
-    public object Icon => (IconResolver ?? throw new PluginIconResolutionException(Scheme))
+    public object Icon => (iconResolver ?? throw new PluginIconResolutionException(Scheme))
         .ResolveEmoji("🔑");
 
     public string Scheme => "sftp";
