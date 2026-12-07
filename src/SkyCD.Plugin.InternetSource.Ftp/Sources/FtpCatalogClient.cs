@@ -8,6 +8,7 @@ using FluentFTP;
 using FluentFTP.Exceptions;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using Avalonia.Media;
+using IconifyBundle;
 using SkyCD.Plugin.InternetSource.Ftp.Icons;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
@@ -47,9 +48,9 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
         this.certificateValidation = certificateValidation;
     }
 
-    private static readonly Lazy<IImage> OpenFolderIcon = new(() => TwemojiIcons.Load("open-file-folder"));
+    private static readonly Lazy<IImage> OpenFolderIcon = new(() => TwemojiIcons.Create(Twemoji.OpenFileFolder));
 
-    private static readonly Lazy<IImage> LockIcon = new(() => TwemojiIcons.Load("locked"));
+    private static readonly Lazy<IImage> LockIcon = new(() => TwemojiIcons.Create(Twemoji.Locked));
 
     public object Icon => scheme == "ftps" ? LockIcon.Value : OpenFolderIcon.Value;
 

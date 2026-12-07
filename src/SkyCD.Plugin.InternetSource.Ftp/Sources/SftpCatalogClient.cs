@@ -9,6 +9,7 @@ using Renci.SshNet.Common;
 using Renci.SshNet.Sftp;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using Avalonia.Media;
+using IconifyBundle;
 using SkyCD.Plugin.InternetSource.Ftp.Icons;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
@@ -86,7 +87,7 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector
 
     internal SftpHostKeyService HostKeys => hostKeys;
 
-    private static readonly Lazy<IImage> KeyIcon = new(() => TwemojiIcons.Load("key"));
+    private static readonly Lazy<IImage> KeyIcon = new(() => TwemojiIcons.Create(Twemoji.Key));
 
     public object Icon => KeyIcon.Value;
 

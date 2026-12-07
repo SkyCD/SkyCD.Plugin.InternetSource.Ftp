@@ -25,6 +25,15 @@
         "resolved": "55.1.0",
         "contentHash": "RXA6WEaziJiSt/lrOxbpxfkOyTY1YaeQiCKzsVoQQxEwcoI0dtoTzGiqS47mrqq3zBuETMwaVjI7FLTCcJC80w=="
       },
+      "IconifyBundle.Twemoji": {
+        "type": "Direct",
+        "requested": "[0.3.1, )",
+        "resolved": "0.3.1",
+        "contentHash": "Tr3eKcpElFbxmZh895ZNedukR1LDij+rYuJsWBfFC2scRcsNb/z1Zj9Ctn83KN+nZDO0vqtjtX3TQtzl6oIYhQ==",
+        "dependencies": {
+          "IconifyBundle": "0.3.1"
+        }
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.24, 3.0.0-alpha.24]",
@@ -113,6 +122,11 @@
         "type": "Transitive",
         "resolved": "8.3.1.3",
         "contentHash": "bx8CE8Js+XGX8PUxAHCBDEORt5aaBYtMN4Hr9QFs57Xithh6yjUyYqksizH6eRDhJkwsGI+SXWmPmMm8lZC9Pw=="
+      },
+      "IconifyBundle": {
+        "type": "Transitive",
+        "resolved": "0.3.1",
+        "contentHash": "vrF8hdcHyiojdPtznbv2+QVujk/EE0As9iZjsDNH8szzq+NuI3UcNE5ls/SXkS8o6ztfVDVakTI4+/oeHwlUGg=="
       },
       "MicroCom.Runtime": {
         "type": "Transitive",
