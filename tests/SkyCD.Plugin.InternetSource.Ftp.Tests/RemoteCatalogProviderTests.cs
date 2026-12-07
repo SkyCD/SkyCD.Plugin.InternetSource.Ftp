@@ -14,7 +14,7 @@ public sealed class RemoteCatalogProviderTests
     public void FtpPluginAdvertisesAllThreeSchemesWithResolvedIcons()
     {
         var resolver = new RecordingIconResolver();
-        var provider = new FtpInternetSource(resolver);
+        var provider = new FtpInternetSource(resolver, new RemoteCatalogTestSetup.TestSettingsStorage());
         var icons = provider.Connectors.Select(connector => connector.Icon).ToArray();
         Assert.All(icons, icon => Assert.Same(resolver.Image, icon));
         Assert.Equal(["📂", "🔒", "🔑"], resolver.Requests);
@@ -29,7 +29,21 @@ public sealed class RemoteCatalogProviderTests
     public void FtpSourceRequiresAnIconResolver()
     {
         Assert.Single(typeof(FtpInternetSource).GetConstructors());
-        Assert.Throws<System.ArgumentNullException>(() => new FtpInternetSource(null!));
+        Assert.Throws<System.ArgumentNullException>(() => new FtpInternetSource(null!, new RemoteCatalogTestSetup.TestSettingsStorage()));
+    }
+
+    [Fact]
+    public void SftpTrustUsesTheInjectedSettingsAcrossProviderInstances()
+    {
+        var storage = new RemoteCatalogTestSetup.TestSettingsStorage();
+        var provider = new FtpInternetSource(RemoteCatalogTestSetup.Icons, storage);
+        var sftp = Assert.Single(provider.Connectors.OfType<SftpCatalogConnector>());
+        sftp.HostKeys.Trust("settings-storage.example", 22, new SftpHostKeyInfo("SHA256:abc", "ssh-ed25519"));
+
+        var reopened = new FtpInternetSource(RemoteCatalogTestSetup.Icons, storage);
+        var reloaded = Assert.Single(reopened.Connectors.OfType<SftpCatalogConnector>());
+        Assert.Equal(SftpHostKeyState.Trusted,
+            reloaded.HostKeys.Evaluate("settings-storage.example", 22, "SHA256:abc"));
     }
 
     [Theory]

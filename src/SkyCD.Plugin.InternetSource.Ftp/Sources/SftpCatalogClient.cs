@@ -9,6 +9,7 @@ using Renci.SshNet.Common;
 using Renci.SshNet.Sftp;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -28,23 +29,22 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector
     {
     }
 
+    internal SftpCatalogConnector(IPluginIconResolver iconResolver, IPluginSettingsStorage settingsStorage)
+        : this(new SftpHostKeyService(CreateSettingsStore(settingsStorage), ProbeServer), iconResolver)
+    {
+    }
+
+    private static SftpHostKeyStorageStore CreateSettingsStore(IPluginSettingsStorage settingsStorage)
+    {
+        var store = new SftpHostKeyStorageStore(settingsStorage.OpenCollection("sftp-known-hosts"));
+        store.MigrateFrom(SftpHostKeyFileStore.Default);
+        return store;
+    }
+
     internal SftpCatalogConnector(SftpHostKeyService hostKeys, IPluginIconResolver iconResolver)
     {
         this.hostKeys = hostKeys ?? throw new ArgumentNullException(nameof(hostKeys));
         this.iconResolver = iconResolver;
-    }
-
-    /// <summary>
-    /// Moves host-key persistence onto the host's application-scoped plugin storage so trust survives restarts
-    /// and is independent of the open catalog. Any keys already trusted in the legacy JSON file are migrated once.
-    /// </summary>
-    internal void UseAppStorage(SkyCD.SDK.Capabilities.Storage.IPluginAppStorageApi storage)
-    {
-        ArgumentNullException.ThrowIfNull(storage);
-
-        var store = new SftpHostKeyStorageStore(storage.OpenCollection("sftp-known-hosts"));
-        store.MigrateFrom(SftpHostKeyFileStore.Default);
-        hostKeys.UseStore(store);
     }
 
     internal static SftpHostKeyInfo ProbeServer(string host, int port, CancellationToken cancellationToken)

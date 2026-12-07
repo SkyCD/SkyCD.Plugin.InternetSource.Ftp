@@ -10,33 +10,21 @@ using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Plugin.InternetSource.Ftp;
 
-public sealed class FtpInternetSource : IRemoteCatalogConnectorProvider, IRemoteConnectionUiCapability, IPluginAppStorageConsumer
+public sealed class FtpInternetSource : IRemoteCatalogConnectorProvider, IRemoteConnectionUiCapability
 {
-    public FtpInternetSource(IPluginIconResolver iconResolver)
+    public FtpInternetSource(IPluginIconResolver iconResolver, IPluginSettingsStorage settingsStorage)
     {
         ArgumentNullException.ThrowIfNull(iconResolver);
+        ArgumentNullException.ThrowIfNull(settingsStorage);
         Connectors =
         [
             new FtpCatalogConnector(iconResolver),
             new FtpCatalogConnector("ftps", 990, RemoteTlsMode.Implicit, iconResolver),
-            new SftpCatalogConnector(iconResolver),
+            new SftpCatalogConnector(iconResolver, settingsStorage),
         ];
     }
 
     public IReadOnlyList<IRemoteCatalogConnector> Connectors { get; }
-
-    /// <summary>
-    /// Points the SFTP connector's host-key trust at the host's durable, catalog-independent application storage.
-    /// Trust and changed-key verification are unchanged; only where the confirmed keys live moves.
-    /// </summary>
-    public void InitializeAppStorage(IPluginAppStorageApi storage)
-    {
-        ArgumentNullException.ThrowIfNull(storage);
-        foreach (var sftp in Connectors.OfType<SftpCatalogConnector>())
-        {
-            sftp.UseAppStorage(storage);
-        }
-    }
 
     public IReadOnlyCollection<string> Schemes { get; } = ["ftp", "ftps", "sftp"];
 

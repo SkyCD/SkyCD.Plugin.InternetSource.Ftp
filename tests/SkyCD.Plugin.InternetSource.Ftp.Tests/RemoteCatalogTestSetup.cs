@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
 
@@ -10,7 +11,18 @@ internal static class RemoteCatalogTestSetup
 
     [ModuleInitializer]
     internal static void Initialize() =>
-        RemoteCatalogProviderRegistry.SetEnabledProviders([new FtpInternetSource(Icons)]);
+        RemoteCatalogProviderRegistry.SetEnabledProviders([new FtpInternetSource(Icons, new TestSettingsStorage())]);
+
+    internal sealed class TestSettingsStorage : IPluginSettingsStorage
+    {
+        private readonly SftpHostKeyStoreTests.InMemoryPluginCollection collection = new();
+
+        public IPluginCollection OpenCollection(string name)
+        {
+            Xunit.Assert.Equal(collection.Name, name);
+            return collection;
+        }
+    }
 
     private sealed class HeadlessIconResolver : IPluginIconResolver
     {

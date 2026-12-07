@@ -121,7 +121,7 @@ public sealed class SftpHostKeyStoreTests : IDisposable
         }
     }
 
-    private sealed class InMemoryPluginCollection : IPluginCollection
+    internal sealed class InMemoryPluginCollection : IPluginCollection
     {
         public Dictionary<string, IReadOnlyDictionary<string, object?>> Documents { get; } = new(StringComparer.Ordinal);
 
