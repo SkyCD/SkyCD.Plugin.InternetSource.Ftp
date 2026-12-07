@@ -8,7 +8,6 @@ using Renci.SshNet;
 using Renci.SshNet.Common;
 using Renci.SshNet.Sftp;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -21,21 +20,26 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 public sealed class SftpCatalogConnector : IRemoteCatalogConnector
 {
     private readonly SftpHostKeyService hostKeys;
-    private readonly IPluginIconResolver? iconResolver;
+    private readonly Func<string, object> resolveEmoji;
 
-    public SftpCatalogConnector() : this(iconResolver: null)
+    public SftpCatalogConnector() : this(FtpInternetSource.IconUnavailable)
     {
     }
 
-    internal SftpCatalogConnector(IPluginIconResolver? iconResolver)
-        : this(new SftpHostKeyService(SftpHostKeyFileStore.Default, ProbeServer), iconResolver)
+    internal SftpCatalogConnector(Func<string, object> resolveEmoji)
+        : this(new SftpHostKeyService(SftpHostKeyFileStore.Default, ProbeServer), resolveEmoji)
     {
     }
 
-    internal SftpCatalogConnector(SftpHostKeyService hostKeys, IPluginIconResolver? iconResolver = null)
+    internal SftpCatalogConnector(SftpHostKeyService hostKeys)
+        : this(hostKeys, FtpInternetSource.IconUnavailable)
+    {
+    }
+
+    private SftpCatalogConnector(SftpHostKeyService hostKeys, Func<string, object> resolveEmoji)
     {
         this.hostKeys = hostKeys ?? throw new ArgumentNullException(nameof(hostKeys));
-        this.iconResolver = iconResolver;
+        this.resolveEmoji = resolveEmoji ?? throw new ArgumentNullException(nameof(resolveEmoji));
     }
 
     /// <summary>
@@ -94,8 +98,7 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector
 
     internal SftpHostKeyService HostKeys => hostKeys;
 
-    public object Icon => (iconResolver ?? throw new PluginIconResolutionException(Scheme))
-        .ResolveEmoji("🔑");
+    public object Icon => resolveEmoji("🔑");
 
     public string Scheme => "sftp";
 

@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using FluentFTP;
 using FluentFTP.Exceptions;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -24,14 +23,14 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
     private readonly int defaultPort;
     private readonly RemoteTlsMode defaultTlsMode;
     private readonly FtpSslValidation? certificateValidation;
-    private readonly IPluginIconResolver? iconResolver;
+    private readonly Func<string, object> resolveEmoji;
 
-    public FtpCatalogConnector() : this(null)
+    public FtpCatalogConnector() : this(FtpInternetSource.IconUnavailable)
     {
     }
 
-    internal FtpCatalogConnector(IPluginIconResolver? iconResolver)
-        : this("ftp", 21, RemoteTlsMode.Off, iconResolver: iconResolver)
+    internal FtpCatalogConnector(Func<string, object> resolveEmoji)
+        : this("ftp", 21, RemoteTlsMode.Off, certificateValidation: null, resolveEmoji: resolveEmoji)
     {
     }
 
@@ -44,18 +43,22 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
         string scheme,
         int defaultPort,
         RemoteTlsMode defaultTlsMode,
-        FtpSslValidation? certificateValidation = null,
-        IPluginIconResolver? iconResolver = null)
+        FtpSslValidation? certificateValidation = null)
+        : this(scheme, defaultPort, defaultTlsMode, certificateValidation, FtpInternetSource.IconUnavailable)
+    {
+    }
+
+    internal FtpCatalogConnector(string scheme, int defaultPort, RemoteTlsMode defaultTlsMode,
+        FtpSslValidation? certificateValidation, Func<string, object> resolveEmoji)
     {
         this.scheme = scheme;
         this.defaultPort = defaultPort;
         this.defaultTlsMode = defaultTlsMode;
         this.certificateValidation = certificateValidation;
-        this.iconResolver = iconResolver;
+        this.resolveEmoji = resolveEmoji ?? throw new ArgumentNullException(nameof(resolveEmoji));
     }
 
-    public object Icon => (iconResolver ?? throw new PluginIconResolutionException(Scheme))
-        .ResolveEmoji(scheme == "ftps" ? "🔒" : "📂");
+    public object Icon => resolveEmoji(scheme == "ftps" ? "🔒" : "📂");
 
     public string Scheme => scheme;
 

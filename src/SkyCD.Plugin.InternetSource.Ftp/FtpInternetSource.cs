@@ -12,19 +12,26 @@ namespace SkyCD.Plugin.InternetSource.Ftp;
 
 public sealed class FtpInternetSource : IRemoteCatalogConnectorProvider, IRemoteConnectionUiCapability, IPluginAppStorageConsumer
 {
-    public FtpInternetSource() : this(null)
+    public FtpInternetSource() : this(IconUnavailable)
     {
     }
 
-    public FtpInternetSource(IPluginIconResolver? iconResolver)
+    public FtpInternetSource(IPluginIconResolver iconResolver)
+        : this((iconResolver ?? throw new ArgumentNullException(nameof(iconResolver))).ResolveEmoji)
+    {
+    }
+
+    private FtpInternetSource(Func<string, object> resolveEmoji)
     {
         Connectors =
         [
-            new FtpCatalogConnector(iconResolver),
-            new FtpCatalogConnector("ftps", 990, RemoteTlsMode.Implicit, iconResolver: iconResolver),
-            new SftpCatalogConnector(iconResolver),
+            new FtpCatalogConnector(resolveEmoji),
+            new FtpCatalogConnector("ftps", 990, RemoteTlsMode.Implicit, certificateValidation: null, resolveEmoji: resolveEmoji),
+            new SftpCatalogConnector(resolveEmoji),
         ];
     }
+
+    internal static object IconUnavailable(string emoji) => throw new PluginIconResolutionException(emoji);
 
     public IReadOnlyList<IRemoteCatalogConnector> Connectors { get; }
 
