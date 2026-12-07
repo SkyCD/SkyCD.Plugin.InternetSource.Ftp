@@ -47,7 +47,7 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
         this.defaultPort = defaultPort;
         this.defaultTlsMode = defaultTlsMode;
         this.certificateValidation = certificateValidation;
-        this.iconResolver = iconResolver ?? throw new ArgumentNullException(nameof(iconResolver));
+        this.iconResolver = iconResolver;
     }
 
     public object Icon => iconResolver.ResolveEmoji(scheme == "ftps" ? "🔒" : "📂");
