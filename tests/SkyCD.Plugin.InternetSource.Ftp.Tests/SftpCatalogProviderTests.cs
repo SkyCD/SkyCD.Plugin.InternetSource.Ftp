@@ -35,7 +35,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
     [InlineData("\\a\\b", "/a/b")]
     public void NormalizePath_IsStableDirectoryIdentity(string? path, string expected)
     {
-        var connector = new SftpCatalogConnector(new SftpHostKeyService(new SftpHostKeyFileStore(storePath), SftpCatalogConnector.ProbeServer));
+        var connector = new SftpCatalogConnector(new SftpHostKeyService(new SftpHostKeyFileStore(storePath), SftpCatalogConnector.ProbeServer), RemoteCatalogTestSetup.Icons);
 
         Assert.Equal(expected, connector.NormalizePath(path));
     }
@@ -43,7 +43,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
     [Fact]
     public void CanConfirmCredentials_GatesPasswordAndKeyAuthentication()
     {
-        var connector = new SftpCatalogConnector(new SftpHostKeyService(new SftpHostKeyFileStore(storePath), SftpCatalogConnector.ProbeServer));
+        var connector = new SftpCatalogConnector(new SftpHostKeyService(new SftpHostKeyFileStore(storePath), SftpCatalogConnector.ProbeServer), RemoteCatalogTestSetup.Icons);
 
         Assert.False(connector.CanConfirmCredentials(new RemoteCredentials("alice", null, false)));
         Assert.False(connector.CanConfirmCredentials(new RemoteCredentials(null, "secret", false)));
@@ -60,7 +60,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
     [Fact]
     public void ResolveCredentials_ValidatesBeforeAnyConnection()
     {
-        var connector = new SftpCatalogConnector(new SftpHostKeyService(new SftpHostKeyFileStore(storePath), SftpCatalogConnector.ProbeServer));
+        var connector = new SftpCatalogConnector(new SftpHostKeyService(new SftpHostKeyFileStore(storePath), SftpCatalogConnector.ProbeServer), RemoteCatalogTestSetup.Icons);
 
         var (username, password) = connector.ResolveCredentials(new RemoteCredentials(" alice ", "secret", false));
         Assert.Equal("alice", username);
@@ -82,7 +82,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
     [Fact]
     public void ConnectionFailed_IsLocalizedTypedAndSecretSafe()
     {
-        var connector = new SftpCatalogConnector(new SftpHostKeyService(new SftpHostKeyFileStore(storePath), SftpCatalogConnector.ProbeServer));
+        var connector = new SftpCatalogConnector(new SftpHostKeyService(new SftpHostKeyFileStore(storePath), SftpCatalogConnector.ProbeServer), RemoteCatalogTestSetup.Icons);
         var location = RemoteLocationParser.Parse("sftp://example.com:2222/pub");
 
         var exception = connector.ConnectionFailed(location, detail: "boom");

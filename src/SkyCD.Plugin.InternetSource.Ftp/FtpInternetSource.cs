@@ -15,16 +15,13 @@ public sealed class FtpInternetSource : IRemoteCatalogConnectorProvider, IRemote
     public FtpInternetSource(IPluginIconResolver iconResolver)
     {
         ArgumentNullException.ThrowIfNull(iconResolver);
-        Func<string, object> resolveEmoji = iconResolver.ResolveEmoji;
         Connectors =
         [
-            new FtpCatalogConnector(resolveEmoji),
-            new FtpCatalogConnector("ftps", 990, RemoteTlsMode.Implicit, certificateValidation: null, resolveEmoji: resolveEmoji),
-            new SftpCatalogConnector(resolveEmoji),
+            new FtpCatalogConnector(iconResolver),
+            new FtpCatalogConnector("ftps", 990, RemoteTlsMode.Implicit, iconResolver),
+            new SftpCatalogConnector(iconResolver),
         ];
     }
-
-    internal static object IconUnavailable(string emoji) => throw new PluginIconResolutionException(emoji);
 
     public IReadOnlyList<IRemoteCatalogConnector> Connectors { get; }
 

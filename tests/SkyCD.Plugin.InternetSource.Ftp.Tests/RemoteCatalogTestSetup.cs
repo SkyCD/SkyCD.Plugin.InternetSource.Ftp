@@ -6,9 +6,11 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
 
 internal static class RemoteCatalogTestSetup
 {
+    internal static IPluginIconResolver Icons { get; } = new HeadlessIconResolver();
+
     [ModuleInitializer]
     internal static void Initialize() =>
-        RemoteCatalogProviderRegistry.SetEnabledProviders([new FtpInternetSource(new HeadlessIconResolver())]);
+        RemoteCatalogProviderRegistry.SetEnabledProviders([new FtpInternetSource(Icons)]);
 
     private sealed class HeadlessIconResolver : IPluginIconResolver
     {

@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using FluentFTP;
 using FluentFTP.Exceptions;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -23,14 +24,10 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
     private readonly int defaultPort;
     private readonly RemoteTlsMode defaultTlsMode;
     private readonly FtpSslValidation? certificateValidation;
-    private readonly Func<string, object> resolveEmoji;
+    private readonly IPluginIconResolver iconResolver;
 
-    public FtpCatalogConnector() : this(FtpInternetSource.IconUnavailable)
-    {
-    }
-
-    internal FtpCatalogConnector(Func<string, object> resolveEmoji)
-        : this("ftp", 21, RemoteTlsMode.Off, certificateValidation: null, resolveEmoji: resolveEmoji)
+    public FtpCatalogConnector(IPluginIconResolver iconResolver)
+        : this("ftp", 21, RemoteTlsMode.Off, iconResolver)
     {
     }
 
@@ -43,22 +40,17 @@ public sealed class FtpCatalogConnector : IRemoteCatalogConnector
         string scheme,
         int defaultPort,
         RemoteTlsMode defaultTlsMode,
+        IPluginIconResolver iconResolver,
         FtpSslValidation? certificateValidation = null)
-        : this(scheme, defaultPort, defaultTlsMode, certificateValidation, FtpInternetSource.IconUnavailable)
-    {
-    }
-
-    internal FtpCatalogConnector(string scheme, int defaultPort, RemoteTlsMode defaultTlsMode,
-        FtpSslValidation? certificateValidation, Func<string, object> resolveEmoji)
     {
         this.scheme = scheme;
         this.defaultPort = defaultPort;
         this.defaultTlsMode = defaultTlsMode;
         this.certificateValidation = certificateValidation;
-        this.resolveEmoji = resolveEmoji ?? throw new ArgumentNullException(nameof(resolveEmoji));
+        this.iconResolver = iconResolver ?? throw new ArgumentNullException(nameof(iconResolver));
     }
 
-    public object Icon => resolveEmoji(scheme == "ftps" ? "🔒" : "📂");
+    public object Icon => iconResolver.ResolveEmoji(scheme == "ftps" ? "🔒" : "📂");
 
     public string Scheme => scheme;
 

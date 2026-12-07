@@ -79,7 +79,7 @@ public sealed class FtpCatalogTransportTests
     {
         using var server = Server();
 
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector())
+        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
             .ScanDetailed(Options(server.Port));
 
         var names = result.Documents.Select(document => document.Name).ToList();
@@ -116,7 +116,7 @@ public sealed class FtpCatalogTransportTests
         // refused directory into a silently empty one, so the transport asks for LIST (#580).
         using var server = Server();
 
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector())
+        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
             .ScanDetailed(Options(server.Port));
 
         Assert.Contains(result.Documents, document => document.Name == "readme.txt");
@@ -131,7 +131,7 @@ public sealed class FtpCatalogTransportTests
         server.SupportsFeat = false;
         server.SupportsMlsd = false;
 
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector())
+        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
             .ScanDetailed(Options(server.Port));
 
         Assert.Contains(result.Documents, document => document.Name == "top.txt");
@@ -143,7 +143,7 @@ public sealed class FtpCatalogTransportTests
     {
         using var server = Server();
 
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector())
+        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
             .ScanDetailed(Options(server.Port, "/docs"));
 
         Assert.Contains(result.Documents, document => document.Name == "readme.txt");
@@ -169,7 +169,7 @@ public sealed class FtpCatalogTransportTests
             traversal: FastFail(maxRetries: 3));
 
         var exception = Assert.Throws<RemoteAuthenticationException>(() =>
-            new RemoteCatalogScanner(new FtpCatalogConnector()).ScanDetailed(options));
+            new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)).ScanDetailed(options));
 
         Assert.DoesNotContain("wrong-password", exception.Message, StringComparison.Ordinal);
         Assert.Equal(1, server.ConnectionCount);
@@ -182,7 +182,7 @@ public sealed class FtpCatalogTransportTests
         var tree = Tree();
         server.Directories["/"] = tree;
 
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector())
+        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
             .ScanDetailed(AnonymousOptions(server.Port));
 
         Assert.Contains(result.Documents, document => document.Name == "top.txt");
@@ -198,7 +198,7 @@ public sealed class FtpCatalogTransportTests
         server.MissingDirectories.Add("/gone");
 
         var exception = Assert.Throws<RemoteDirectoryNotFoundException>(() =>
-            new RemoteCatalogScanner(new FtpCatalogConnector())
+            new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
                 .ScanDetailed(Options(server.Port, "/gone")));
 
         Assert.Contains("/gone", exception.Message, StringComparison.Ordinal);
@@ -212,7 +212,7 @@ public sealed class FtpCatalogTransportTests
         server.MissingDirectories.Add("/docs/nested");
 
         var progress = new RecordingProgress();
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector())
+        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
             .ScanDetailed(Options(server.Port), progress);
 
         Assert.Contains(result.Documents, document => document.Name == "readme.txt");
@@ -230,7 +230,7 @@ public sealed class FtpCatalogTransportTests
         server.DropListings.Add("/docs");
 
         var progress = new RecordingProgress();
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector())
+        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
             .ScanDetailed(Options(server.Port, traversal: new ScanTraversalOptions { MaxRetries = 2, RetryDelay = TimeSpan.Zero }), progress);
 
         Assert.Contains(result.Documents, document => document.Name == "readme.txt");
@@ -247,7 +247,7 @@ public sealed class FtpCatalogTransportTests
         server.DropListings.Add("/");
 
         var exception = Assert.Throws<RemoteConnectionException>(() =>
-            new RemoteCatalogScanner(new FtpCatalogConnector())
+            new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
                 .ScanDetailed(Options(server.Port, traversal: FastFail())));
 
         Assert.Contains("127.0.0.1", exception.Message, StringComparison.Ordinal);
@@ -270,7 +270,7 @@ public sealed class FtpCatalogTransportTests
             traversal: new ScanTraversalOptions { MaxRetries = 0, RetryDelay = TimeSpan.Zero, OperationTimeout = TimeSpan.FromSeconds(20) });
 
         var exception = Assert.Throws<RemoteConnectionException>(() =>
-            new RemoteCatalogScanner(new FtpCatalogConnector()).ScanDetailed(options));
+            new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)).ScanDetailed(options));
 
         Assert.Contains("127.0.0.1:1", exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret-pass", exception.Message, StringComparison.Ordinal);
@@ -286,7 +286,7 @@ public sealed class FtpCatalogTransportTests
         cancellation.Cancel();
 
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            new RemoteCatalogScanner(new FtpCatalogConnector())
+            new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
                 .ScanDetailed(Options(server.Port), cancellationToken: cancellation.Token));
 
         Assert.Empty(server.Commands);
@@ -298,7 +298,7 @@ public sealed class FtpCatalogTransportTests
         using var server = Server();
         using var cancellation = new CancellationTokenSource();
 
-        var scanner = new RemoteCatalogScanner(new FtpCatalogConnector());
+        var scanner = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons));
         var options = Options(server.Port, traversal: new ScanTraversalOptions { MaxRetries = 50, RetryDelay = TimeSpan.FromMilliseconds(20) });
         server.DropListings.Add("/");
         cancellation.CancelAfter(TimeSpan.FromMilliseconds(50));
@@ -316,7 +316,7 @@ public sealed class FtpCatalogTransportTests
         var location = RemoteLocationParser.Parse($"ftp://127.0.0.1:{server.Port}/");
 
         Assert.Throws<RemoteAuthenticationException>(() =>
-            new FtpCatalogConnector().Connect(
+            new FtpCatalogConnector(RemoteCatalogTestSetup.Icons).Connect(
                 location,
                 new RemoteCredentials("alice\r\nUSER root", "secret-pass", false),
                 CancellationToken.None));
