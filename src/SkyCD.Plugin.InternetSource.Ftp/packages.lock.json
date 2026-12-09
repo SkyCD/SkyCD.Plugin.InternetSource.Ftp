@@ -27,9 +27,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.36, 3.0.0-alpha.36]",
-        "resolved": "3.0.0-alpha.36",
-        "contentHash": "eM3j0X92lqPoB8WXZi8QtnJ75vSRPwb8qXxfuI2DM2YQ2lGuTUAglGCT4mmBKY/sTb78v+hL+w1XqSE6VkXHOw=="
+        "requested": "[3.0.0-alpha.44, 3.0.0-alpha.44]",
+        "resolved": "3.0.0-alpha.44",
+        "contentHash": "xfxGi1YqbuBtmAa8Gco+2i+4xwLb8BWScmiSP270DsaYED5bvFsiF2dPsYdr+7DDfR93oLiAdvnujhui5roYNw=="
       },
       "SSH.NET": {
         "type": "Direct",
