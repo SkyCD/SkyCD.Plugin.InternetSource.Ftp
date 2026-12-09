@@ -7,7 +7,7 @@ using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp;
 
-public sealed partial class FtpInternetSource : IRemoteCatalogConnectorProvider, ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties
+public sealed partial class FtpInternetSource : ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties
 {
     public FtpInternetSource(IPluginIconResolver iconResolver, IPluginDatabaseService settingsStorage, ICatalogService? catalog = null)
     {
@@ -22,13 +22,11 @@ public sealed partial class FtpInternetSource : IRemoteCatalogConnectorProvider,
         ];
     }
 
-    public IReadOnlyList<IRemoteCatalogConnector> Connectors { get; }
+    internal IReadOnlyList<IFtpTransport> Connectors { get; }
 
-    internal FtpInternetSource(IReadOnlyList<IRemoteCatalogConnector> connectors, ICatalogService catalog)
+    internal FtpInternetSource(IReadOnlyList<IFtpTransport> connectors, ICatalogService catalog)
     {
         Connectors = connectors;
         this.catalog = catalog;
     }
-
-    public IReadOnlyCollection<string> Schemes { get; } = ["ftp", "ftps", "sftp"];
 }

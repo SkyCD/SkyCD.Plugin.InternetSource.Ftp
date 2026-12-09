@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
@@ -48,6 +49,57 @@ public sealed class LiveSourceRegistrationTests
     }
 
     [Fact]
+    public async Task RegistrationReadsNestedFilesFromFtpServer()
+    {
+        using var server = new ScriptedFtpServer();
+        var modified = new DateTime(2026, 12, 9, 10, 0, 0, DateTimeKind.Utc);
+        var root = new ScriptedDirectory("/", modified);
+        var child = new ScriptedDirectory("reports", modified);
+        child.Files.Add(new ScriptedFile("annual.txt", 42, modified));
+        root.Children.Add(child);
+        server.Directories["/"] = root;
+        server.Directories["/reports"] = child;
+        var catalog = new TestCatalog();
+        var provider = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], catalog);
+        var location = new RemoteLocation("ftp", "127.0.0.1", server.Port, "/", $"ftp://127.0.0.1:{server.Port}/");
+        var settings = FtpInternetSource.CreateSettings(location, new RemoteCredentials(server.Username, server.Password, false));
+        var folder = new CatalogRecord("scripted", "Reports", CatalogRecordKind.Folder)
+        {
+            SourceType = "ftp",
+            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+        };
+
+        await provider.RegisterAsync(folder, new TestToken(), CancellationToken.None);
+
+        var file = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogRecordKind.File).Record;
+        Assert.Equal("/reports/annual.txt", file.Id);
+        Assert.Equal("reports/annual.txt", file.Path);
+        Assert.Equal(42, file.Size);
+        Assert.Empty(catalog.Deletes);
+    }
+
+    [Fact]
+    public async Task IncompleteListingKeepsThePreviousCatalogEntries()
+    {
+        var catalog = new TestCatalog();
+        var provider = new FtpInternetSource([new TestConnector { FailListing = true }], catalog);
+        var location = new RemoteLocation("ftp", "example.com", 21, "/pub", "ftp://example.com/pub");
+        var settings = FtpInternetSource.CreateSettings(location, new RemoteCredentials(null, null, anonymous: true),
+            syncEnabled: true);
+        var folder = new CatalogRecord("source", "Feed", CatalogRecordKind.Folder)
+        {
+            SourceType = "ftp",
+            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+        };
+
+        await Assert.ThrowsAsync<RemoteConnectionException>(
+            () => provider.RegisterAsync(folder, new TestToken(), CancellationToken.None));
+
+        Assert.Empty(catalog.Writes);
+        Assert.Empty(catalog.Deletes);
+    }
+
+    [Fact]
     public async Task SftpSetupRequiresExplicitTrustBeforeOpeningTheServer()
     {
         var provider = new FtpInternetSource(RemoteCatalogTestSetup.Icons, new RemoteCatalogTestSetup.TestSettingsStorage());
@@ -60,10 +112,11 @@ public sealed class LiveSourceRegistrationTests
         Assert.Contains("SSH host key", result.Error);
     }
 
-    private sealed class TestToken : ICatalogMediaToken;
+    internal sealed class TestToken : ICatalogMediaToken;
 
-    private sealed class TestConnector : IRemoteCatalogConnector
+    private sealed class TestConnector : IFtpTransport
     {
+        public bool FailListing { get; init; }
         public string Scheme => "ftp";
         public int DefaultPort => 21;
         public RemoteTlsMode DefaultTlsMode => RemoteTlsMode.Off;
@@ -71,17 +124,15 @@ public sealed class LiveSourceRegistrationTests
         public object Icon => this;
         public string NormalizePath(string? path) => path ?? "/";
         public bool CanConfirmCredentials(RemoteCredentials credentials) => true;
-        public (string Username, string Password) ResolveCredentials(RemoteCredentials credentials) => ("anonymous", "");
-        public RemoteConnectionException ConnectionFailed(RemoteLocation location, Exception? cause = null, string? detail = null) =>
-            new(Scheme, location.PublicUrl, cause, detail);
         public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials,
-            CancellationToken cancellationToken) => new TestSession();
+            CancellationToken cancellationToken) => new TestSession(FailListing);
 
-        private sealed class TestSession : IRemoteCatalogSession
+        private sealed class TestSession(bool failListing) : IRemoteCatalogSession
         {
             public IReadOnlyList<RemoteEntry> ListDirectory(string path) => path switch
             {
                 "/pub" => [new("nested", "/pub/nested", "/pub", true, 0, null, null)],
+                "/pub/nested" when failListing => throw new RemoteConnectionException("ftp", "example.com"),
                 "/pub/nested" => [new("report.txt", "/pub/nested/report.txt", "/pub/nested", false, 42, null, null)],
                 _ => throw new InvalidOperationException(path),
             };
@@ -92,7 +143,7 @@ public sealed class LiveSourceRegistrationTests
         }
     }
 
-    private sealed class TestCatalog : ICatalogService
+    internal sealed class TestCatalog : ICatalogService
     {
         public List<(ICatalogMediaToken Token, CatalogRecord Record)> Writes { get; } = [];
         public List<(ICatalogMediaToken Token, string Id)> Deletes { get; } = [];

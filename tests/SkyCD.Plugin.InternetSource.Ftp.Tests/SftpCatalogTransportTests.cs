@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using FxSsh;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.Presentation.Scanning;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
@@ -24,7 +26,7 @@ public sealed class SftpCatalogTransportTests
     // ------------------------------------------------------------------ helpers
 
     private static RemoteLocation Location(int port, string path = "/nested") =>
-        RemoteLocationParser.Parse($"sftp://127.0.0.1:{port}{path}");
+        new("sftp", "127.0.0.1", port, path, $"sftp://127.0.0.1:{port}{path}");
 
     private static RemoteCredentials Credentials(string? password = Password) =>
         new(Username, password, anonymous: false);
@@ -64,6 +66,35 @@ public sealed class SftpCatalogTransportTests
     }
 
     // ------------------------------------------------------------------ nested listings
+
+    [Fact]
+    public async Task RegistrationRequiresHostTrustBeforePublishingNestedFiles()
+    {
+        using var server = new ScriptedSftpServer();
+        server.SeedFile("/nested/child/file.txt", 42, Stamp);
+        using var hostKeys = new TempHostKeys();
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
+        var source = new FtpInternetSource([new SftpCatalogConnector(hostKeys.Service, RemoteCatalogTestSetup.Icons)], catalog);
+        var settings = FtpInternetSource.CreateSettings(Location(server.Port), Credentials());
+        var folder = new CatalogRecord("sftp", "Secure folder", CatalogRecordKind.Folder)
+        {
+            SourceType = "sftp",
+            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+        };
+        var token = new LiveSourceRegistrationTests.TestToken();
+
+        await Assert.ThrowsAsync<RemoteHostKeyException>(() => source.RegisterAsync(folder, token, CancellationToken.None));
+        Assert.Empty(catalog.Writes);
+        Assert.Empty(catalog.Deletes);
+
+        hostKeys.Trust(server);
+        await source.RegisterAsync(folder, token, CancellationToken.None);
+
+        var file = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogRecordKind.File);
+        Assert.Same(token, file.Token);
+        Assert.Equal("child/file.txt", file.Record.Path);
+        Assert.Equal(42, file.Record.Size);
+    }
 
     [Fact]
     public void Connect_PasswordAuth_NestedListingsCarrySizeAndTimestamps()

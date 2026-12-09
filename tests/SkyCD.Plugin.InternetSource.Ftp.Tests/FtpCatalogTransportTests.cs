@@ -1,51 +1,17 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading;
-using SkyCD.Presentation.Operations;
+using System.Threading.Tasks;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.Presentation.Scanning;
-using Xunit;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
 
-/// <summary>
-/// Integration coverage for the FluentFTP-based FTP transport (#580). Every test drives the real
-/// <see cref="FtpCatalogConnector"/> and <see cref="RemoteCatalogScanner"/> against
-/// <see cref="ScriptedFtpServer"/>, so the FluentFTP session, listing and exception mapping are
-/// exercised end to end over a real loopback socket.
-/// </summary>
 public sealed class FtpCatalogTransportTests
 {
     private static readonly DateTime Stamp = new(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc);
-
-    // ------------------------------------------------------------------ helpers
-
-    private static RemoteScanOptions Options(int port, string path = "/", ScanTraversalOptions? traversal = null) =>
-        new(
-            $"ftp://127.0.0.1:{port}{path}",
-            "alice",
-            "secret-pass",
-            anonymous: false,
-            mediaName: "Remote",
-            targetParentId: null,
-            includeExtendedInfo: true,
-            traversal: traversal);
-
-    private static RemoteScanOptions AnonymousOptions(int port) =>
-        new(
-            $"ftp://127.0.0.1:{port}/",
-            null,
-            null,
-            anonymous: true,
-            mediaName: "Remote",
-            targetParentId: null,
-            includeExtendedInfo: false);
-
-    private static ScanTraversalOptions FastFail(int maxRetries = 1) =>
-        new() { MaxRetries = maxRetries, RetryDelay = TimeSpan.Zero };
 
     private static ScriptedDirectory Tree()
     {
@@ -72,253 +38,159 @@ public sealed class FtpCatalogTransportTests
         return server;
     }
 
-    // ------------------------------------------------------------------ nested listings
-
     [Fact]
-    public void Scan_NestedDirectories_TraversesAndMapsTheCatalog()
+    public async Task RegistrationTraversesAndMapsNestedFiles()
     {
         using var server = Server();
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
 
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
-            .ScanDetailed(Options(server.Port));
+        await RegisterAsync(catalog, server.Port);
 
-        var names = result.Documents.Select(document => document.Name).ToList();
-        Assert.Contains("Remote", names);
-        Assert.Contains("top.txt", names);
-        Assert.Contains("docs", names);
-        Assert.Contains("readme.txt", names);
-        Assert.Contains("nested", names);
-        Assert.Contains("deep.txt", names);
-        Assert.Equal(1 + 3 + 2, result.Documents.Count);
-        Assert.Equal(0, result.Statistics.Failed);
-        Assert.Equal(0, result.Statistics.Skipped);
-
-        var root = result.Documents[0];
-        Assert.Equal("Remote", root.Name);
-        Assert.Equal(21, root.Size);
-        Assert.Equal(2, root.ChildrenCount);
-
-        var readme = Assert.Single(result.Documents, document => document.Name == "readme.txt");
+        var files = catalog.Writes.Where(write => write.Record.Kind == CatalogRecordKind.File)
+            .Select(write => write.Record).ToArray();
+        Assert.Equal(21, files.Sum(file => file.Size));
+        Assert.Contains(files, file => file.Path == "top.txt");
+        Assert.Contains(files, file => file.Path == "docs/nested/deep.txt");
+        var readme = Assert.Single(files, file => file.Name == "readme.txt");
         Assert.Equal(11, readme.Size);
-        Assert.Equal("/docs/readme.txt", readme.Properties["FullName"]);
+        Assert.Equal("docs/readme.txt", readme.Path);
+        Assert.Equal("/docs/readme.txt", readme.Id);
         Assert.Equal("/docs", readme.Properties["RealPath"]);
         Assert.Equal("rw-r--r--", readme.Properties["Permission"]);
         Assert.Equal(Stamp.ToString("O"), readme.Properties["FileDateTime"]);
-
         Assert.Contains(server.Commands, command => command.StartsWith("LIST", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(server.Commands, command => !command.StartsWith("PASS ", StringComparison.Ordinal) && command.Contains(server.Password, StringComparison.Ordinal));
+        Assert.DoesNotContain(server.Commands, command => !command.StartsWith("PASS ", StringComparison.Ordinal) &&
+            command.Contains(server.Password, StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void Scan_ModernMlsdServer_StillUsesTheListDialect()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RegistrationUsesListWithOrWithoutAdvertisedFeatures(bool hasFeatures)
     {
-        // FluentFTP answers a failed MLSD with an empty listing, which would turn a missing or
-        // refused directory into a silently empty one, so the transport asks for LIST (#580).
         using var server = Server();
+        server.SupportsFeat = hasFeatures;
+        server.SupportsMlsd = hasFeatures;
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
 
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
-            .ScanDetailed(Options(server.Port));
+        await RegisterAsync(catalog, server.Port);
 
-        Assert.Contains(result.Documents, document => document.Name == "readme.txt");
-        Assert.Equal(0, result.Statistics.Failed);
+        Assert.Contains(catalog.Writes, write => write.Record.Name == "readme.txt");
         Assert.Contains(server.Commands, command => command.StartsWith("LIST", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
-    public void Scan_ServerWithoutFeatureNegotiation_StillLists()
+    public async Task RegistrationRestrictsAListingToTheConfiguredDirectory()
     {
         using var server = Server();
-        server.SupportsFeat = false;
-        server.SupportsMlsd = false;
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
 
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
-            .ScanDetailed(Options(server.Port));
+        await RegisterAsync(catalog, server.Port, "/docs");
 
-        Assert.Contains(result.Documents, document => document.Name == "top.txt");
-        Assert.Equal(0, result.Statistics.Failed);
+        Assert.Contains(catalog.Writes, write => write.Record.Path == "readme.txt");
+        Assert.Contains(catalog.Writes, write => write.Record.Path == "nested/deep.txt");
+        Assert.DoesNotContain(catalog.Writes, write => write.Record.Name == "top.txt");
     }
 
     [Fact]
-    public void Scan_SubdirectoryAddress_ScansOnlyThatDirectory()
+    public async Task RejectedCredentialsFailWithoutExposingThePassword()
     {
         using var server = Server();
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
 
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
-            .ScanDetailed(Options(server.Port, "/docs"));
-
-        Assert.Contains(result.Documents, document => document.Name == "readme.txt");
-        Assert.Contains(result.Documents, document => document.Name == "deep.txt");
-        Assert.DoesNotContain(result.Documents, document => document.Name == "top.txt");
-        Assert.Equal("/docs/readme.txt", result.Documents.Single(document => document.Name == "readme.txt").Properties["FullName"]);
-    }
-
-    // ------------------------------------------------------------------ authentication
-
-    [Fact]
-    public void Scan_RejectedCredentials_FailsFatalWithoutRetry()
-    {
-        using var server = Server();
-        var options = new RemoteScanOptions(
-            $"ftp://127.0.0.1:{server.Port}/",
-            "alice",
-            "wrong-password",
-            anonymous: false,
-            mediaName: null,
-            targetParentId: null,
-            includeExtendedInfo: false,
-            traversal: FastFail(maxRetries: 3));
-
-        var exception = Assert.Throws<RemoteAuthenticationException>(() =>
-            new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)).ScanDetailed(options));
+        var exception = await Assert.ThrowsAsync<RemoteAuthenticationException>(() =>
+            RegisterAsync(catalog, server.Port, credentials: new RemoteCredentials("alice", "wrong-password", false)));
 
         Assert.DoesNotContain("wrong-password", exception.Message, StringComparison.Ordinal);
         Assert.Equal(1, server.ConnectionCount);
+        Assert.Empty(catalog.Writes);
     }
 
     [Fact]
-    public void Scan_AnonymousLogin_UsesTheAnonymousIdentity()
+    public async Task AnonymousLoginUsesTheAnonymousIdentity()
     {
         using var server = new ScriptedFtpServer("anonymous", "anonymous@");
-        var tree = Tree();
-        server.Directories["/"] = tree;
+        var root = new ScriptedDirectory("/", Stamp);
+        root.Files.Add(new ScriptedFile("top.txt", 3, Stamp));
+        server.Directories["/"] = root;
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
 
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
-            .ScanDetailed(AnonymousOptions(server.Port));
+        await RegisterAsync(catalog, server.Port, credentials: new RemoteCredentials(null, null, true));
 
-        Assert.Contains(result.Documents, document => document.Name == "top.txt");
+        Assert.Contains(catalog.Writes, write => write.Record.Name == "top.txt");
         Assert.Contains(server.Commands, command => command.StartsWith("USER anonymous", StringComparison.OrdinalIgnoreCase));
     }
 
-    // ------------------------------------------------------------------ missing directories
-
-    [Fact]
-    public void Scan_MissingRootDirectory_IsFatal()
+    [Theory]
+    [InlineData("/gone", "/gone")]
+    [InlineData("/docs/nested", "/")]
+    public async Task MissingDirectoryLeavesThePreviousCatalogUntouched(string missingPath, string rootPath)
     {
         using var server = Server();
-        server.MissingDirectories.Add("/gone");
+        server.MissingDirectories.Add(missingPath);
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
 
-        var exception = Assert.Throws<RemoteDirectoryNotFoundException>(() =>
-            new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
-                .ScanDetailed(Options(server.Port, "/gone")));
+        var exception = await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
+            RegisterAsync(catalog, server.Port, rootPath));
 
-        Assert.Contains("/gone", exception.Message, StringComparison.Ordinal);
-        Assert.Equal(1, server.ListingCount);
+        Assert.Contains(missingPath, exception.Message, StringComparison.Ordinal);
+        Assert.Empty(catalog.Writes);
+        Assert.Empty(catalog.Deletes);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/docs")]
+    public async Task InterruptedListingCanBeRetriedWithoutApplyingPartialRecords(string path)
+    {
+        using var server = Server();
+        server.DropListings.Add(path);
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
+
+        await Assert.ThrowsAsync<RemoteConnectionException>(() => RegisterAsync(catalog, server.Port));
+
+        Assert.Empty(catalog.Writes);
+        Assert.Empty(catalog.Deletes);
+        server.DropListings.Remove(path);
+        await RegisterAsync(catalog, server.Port);
+        Assert.Contains(catalog.Writes, write => write.Record.Name == "deep.txt");
+        Assert.True(server.ConnectionCount >= 2);
     }
 
     [Fact]
-    public void Scan_ChildDirectoryVanishes_FailsTheItemAndKeepsTheRest()
+    public async Task UnreachableServerFailsWithASanitizedConnectionError()
     {
-        using var server = Server();
-        server.MissingDirectories.Add("/docs/nested");
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
 
-        var progress = new RecordingProgress();
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
-            .ScanDetailed(Options(server.Port), progress);
-
-        Assert.Contains(result.Documents, document => document.Name == "readme.txt");
-        Assert.DoesNotContain(result.Documents, document => document.Name == "deep.txt");
-        Assert.Equal(1, result.Statistics.Failed);
-        Assert.Contains(progress.Failed, path => path == "/docs/nested");
-    }
-
-    // ------------------------------------------------------------------ interrupted connections
-
-    [Fact]
-    public void Scan_InterruptedListing_ReconnectsAndCompletes()
-    {
-        using var server = Server();
-        server.DropListings.Add("/docs");
-
-        var progress = new RecordingProgress();
-        var result = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
-            .ScanDetailed(Options(server.Port, traversal: new ScanTraversalOptions { MaxRetries = 2, RetryDelay = TimeSpan.Zero }), progress);
-
-        Assert.Contains(result.Documents, document => document.Name == "readme.txt");
-        Assert.Contains(result.Documents, document => document.Name == "deep.txt");
-        Assert.Equal(0, result.Statistics.Failed);
-        Assert.Contains(progress.Warnings, warning => warning.Contains("/docs", StringComparison.Ordinal));
-        Assert.True(server.ConnectionCount >= 2, "The scan must re-establish the control session after a drop.");
-    }
-
-    [Fact]
-    public void Scan_InterruptedRootListing_IsFatal()
-    {
-        using var server = Server();
-        server.DropListings.Add("/");
-
-        var exception = Assert.Throws<RemoteConnectionException>(() =>
-            new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
-                .ScanDetailed(Options(server.Port, traversal: FastFail())));
-
-        Assert.Contains("127.0.0.1", exception.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("secret-pass", exception.Message, StringComparison.Ordinal);
-        Assert.True(server.ConnectionCount >= 2, "The retry must reconnect before giving up.");
-    }
-
-    [Fact]
-    public void Scan_UnreachableServer_FailsWithASanitizedConnectionError()
-    {
-        // Port 1 on the loopback interface refuses connections.
-        var options = new RemoteScanOptions(
-            "ftp://127.0.0.1:1/",
-            "alice",
-            "secret-pass",
-            anonymous: false,
-            mediaName: null,
-            targetParentId: null,
-            includeExtendedInfo: false,
-            traversal: new ScanTraversalOptions { MaxRetries = 0, RetryDelay = TimeSpan.Zero, OperationTimeout = TimeSpan.FromSeconds(20) });
-
-        var exception = Assert.Throws<RemoteConnectionException>(() =>
-            new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)).ScanDetailed(options));
+        var exception = await Assert.ThrowsAsync<RemoteConnectionException>(() => RegisterAsync(catalog, 1));
 
         Assert.Contains("127.0.0.1:1", exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("secret-pass", exception.Message, StringComparison.Ordinal);
+        Assert.Empty(catalog.Writes);
     }
 
-    // ------------------------------------------------------------------ cancellation
-
     [Fact]
-    public void Scan_CancelledBeforeConnecting_ThrowsOperationCanceledException()
+    public async Task CancellationBeforeRegistrationNeverConnects()
     {
         using var server = Server();
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
 
-        Assert.ThrowsAny<OperationCanceledException>(() =>
-            new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons))
-                .ScanDetailed(Options(server.Port), cancellationToken: cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            RegisterAsync(catalog, server.Port, cancellationToken: cancellation.Token));
 
         Assert.Empty(server.Commands);
+        Assert.Empty(catalog.Writes);
     }
 
     [Fact]
-    public void Scan_CancelledDuringTraversal_ThrowsOperationCanceledException()
+    public void ConnectLineBreakInCredentialsIsRejectedBeforeAnyConnection()
     {
         using var server = Server();
-        using var cancellation = new CancellationTokenSource();
 
-        var scanner = new RemoteCatalogScanner(new FtpCatalogConnector(RemoteCatalogTestSetup.Icons));
-        var options = Options(server.Port, traversal: new ScanTraversalOptions { MaxRetries = 50, RetryDelay = TimeSpan.FromMilliseconds(20) });
-        server.DropListings.Add("/");
-        cancellation.CancelAfter(TimeSpan.FromMilliseconds(50));
-
-        Assert.ThrowsAny<OperationCanceledException>(() =>
-            scanner.ScanDetailed(options, cancellationToken: cancellation.Token));
-    }
-
-    // ------------------------------------------------------------------ session semantics
-
-    [Fact]
-    public void Connect_LineBreakInCredentials_IsRejectedBeforeAnyConnection()
-    {
-        using var server = Server();
-        var location = RemoteLocationParser.Parse($"ftp://127.0.0.1:{server.Port}/");
-
-        Assert.Throws<RemoteAuthenticationException>(() =>
-            new FtpCatalogConnector(RemoteCatalogTestSetup.Icons).Connect(
-                location,
-                new RemoteCredentials("alice\r\nUSER root", "secret-pass", false),
+        Assert.Throws<RemoteAuthenticationException>(() => new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)
+            .Connect(Location(server.Port, "/"), new RemoteCredentials("alice\r\nUSER root", "secret-pass", false),
                 CancellationToken.None));
 
         Assert.Empty(server.Commands);
@@ -342,47 +214,20 @@ public sealed class FtpCatalogTransportTests
         Assert.Equal(FluentFTP.FtpEncryptionMode.Implicit, FtpCatalogConnector.CreateConfig(RemoteTlsMode.Implicit).EncryptionMode);
     }
 
-    /// <summary>Collects the progress events the scan reports.</summary>
-    private sealed class RecordingProgress : IOperationProgress
+    private static Task RegisterAsync(LiveSourceRegistrationTests.TestCatalog catalog, int port,
+        string path = "/", RemoteCredentials? credentials = null, CancellationToken cancellationToken = default)
     {
-        public List<string> Warnings { get; } = [];
-
-        public List<string> Failed { get; } = [];
-
-        public List<string> Skipped { get; } = [];
-
-        public void Report(OperationProgressReport value)
+        var settings = FtpInternetSource.CreateSettings(Location(port, path),
+            credentials ?? new RemoteCredentials("alice", "secret-pass", false));
+        var folder = new CatalogRecord("transport", "Remote", CatalogRecordKind.Folder)
         {
-        }
-
-        public void ReportStage(string stageName, double? stagePercentage = null, double? overallPercentage = null, long? stageCurrent = null, long? stageTotal = null, long? overallCurrent = null, long? overallTotal = null)
-        {
-        }
-
-        public void ReportItem(string currentItem, double? stagePercentage = null, double? overallPercentage = null, long? stageCurrent = null, long? stageTotal = null, long? overallCurrent = null, long? overallTotal = null)
-        {
-        }
-
-        public void ReportOverall(double? overallPercentage, long? overallCurrent = null, long? overallTotal = null, string? operationTitle = null)
-        {
-        }
-
-        public void ReportLog(OperationLogLevel level, string message, string? stage = null, string? itemPath = null, string? details = null)
-        {
-        }
-
-        public void ReportInfo(string message, string? itemPath = null, string? stage = null)
-        {
-        }
-
-        public void ReportWarning(string message, string? itemPath = null, string? stage = null) => Warnings.Add(message);
-
-        public void ReportError(string message, Exception? exception = null, string? itemPath = null, string? stage = null)
-        {
-        }
-
-        public void ReportSkipped(string itemPath, string reason, string? stage = null) => Skipped.Add(itemPath);
-
-        public void ReportFailed(string itemPath, string reason, string? stage = null, Exception? exception = null) => Failed.Add(itemPath);
+            SourceType = "ftp",
+            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+        };
+        var source = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], catalog);
+        return source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(), cancellationToken);
     }
+
+    private static RemoteLocation Location(int port, string path) =>
+        new("ftp", "127.0.0.1", port, path, $"ftp://127.0.0.1:{port}{path}");
 }

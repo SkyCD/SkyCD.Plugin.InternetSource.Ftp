@@ -1,13 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
+using System.Linq;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.Plugin.InternetSource.Ftp.Views;
-using SkyCD.Presentation.Scanning;
-using SkyCD.Presentation.ViewModels;
 using SkyCD.TestSupport;
 using Xunit;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
@@ -21,7 +20,8 @@ public sealed class SftpCatalogProviderTests : IDisposable
     [Fact]
     public void Defaults_AreRegisteredForTheSftpScheme()
     {
-        var connector = RemoteCatalogProviderRegistry.Default.Get("sftp");
+        var source = new FtpInternetSource(RemoteCatalogTestSetup.Icons, new RemoteCatalogTestSetup.TestSettingsStorage());
+        var connector = Assert.Single(source.Connectors, transport => transport.Scheme == "sftp");
 
         Assert.IsType<SftpCatalogConnector>(connector);
         Assert.Equal("sftp", connector.Scheme);
@@ -83,7 +83,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
     public void ConnectionFailed_IsLocalizedTypedAndSecretSafe()
     {
         var connector = new SftpCatalogConnector(new SftpHostKeyService(new SftpHostKeyFileStore(storePath), SftpCatalogConnector.ProbeServer), RemoteCatalogTestSetup.Icons);
-        var location = RemoteLocationParser.Parse("sftp://example.com:2222/pub");
+        var location = new RemoteLocation("sftp", "example.com", 2222, "/pub", "sftp://example.com:2222/pub");
 
         var exception = connector.ConnectionFailed(location, detail: "boom");
 
@@ -93,7 +93,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
     }
 
     [Fact]
-    public void Scan_WithFakeSession_BuildsDocumentsFromNestedListings()
+    public async Task RegistrationBuildsRecordsFromNestedListings()
     {
         var session = new FakeSftpSession();
         session.Directories["/"] =
@@ -107,17 +107,14 @@ public sealed class SftpCatalogProviderTests : IDisposable
         ];
         var connector = new FakeSftpConnector(session);
 
-        var result = new RemoteCatalogScanner(connector).ScanDetailed(
-            new RemoteScanOptions("sftp://example.com/", "alice", "secret", false, null, null, true));
+        var catalog = await RegisterAsync(connector);
 
-        Assert.Equal(0, result.Statistics.Failed);
-        Assert.Contains(result.Documents, document => document.Name == "file.txt" && document.Size == 42);
-        Assert.Contains(result.Documents, document => document.Name == "top.txt" && document.Size == 7);
-        Assert.Equal(4, result.Statistics.Discovered);
+        Assert.Contains(catalog.Writes, write => write.Record.Path == "child/file.txt" && write.Record.Size == 42);
+        Assert.Contains(catalog.Writes, write => write.Record.Path == "top.txt" && write.Record.Size == 7);
     }
 
     [Fact]
-    public void Scan_SymlinkDirectoryCycle_IsSkippedThroughVisitedIdentity()
+    public async Task RegistrationSkipsASymlinkDirectoryCycle()
     {
         var session = new FakeSftpSession();
         session.Directories["/"] =
@@ -133,117 +130,25 @@ public sealed class SftpCatalogProviderTests : IDisposable
         ];
         var connector = new FakeSftpConnector(session);
 
-        var result = new RemoteCatalogScanner(connector).ScanDetailed(new RemoteScanOptions(
-            "sftp://example.com/", "alice", "secret", false, null, null, false,
-            new ScanTraversalOptions { MaxRetries = 0, RetryDelay = TimeSpan.Zero }));
+        var catalog = await RegisterAsync(connector);
 
-        Assert.Equal(0, result.Statistics.Failed);
-        Assert.Equal(1, result.Statistics.Skipped);
         Assert.DoesNotContain("/a/loop", session.Listed);
-        Assert.Contains(result.Documents, document => document.Name == "file.txt");
+        Assert.Contains(catalog.Writes, write => write.Record.Path == "a/file.txt");
     }
 
-    [Fact]
-    public void Scan_UntrustedHostKey_SurfacesTheTypedException()
+    private static async Task<LiveSourceRegistrationTests.TestCatalog> RegisterAsync(FakeSftpConnector connector)
     {
-        var connector = new FakeSftpConnector(new FakeSftpSession())
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
+        var source = new FtpInternetSource([connector], catalog);
+        var location = new RemoteLocation("sftp", "example.com", 22, "/", "sftp://example.com/");
+        var settings = FtpInternetSource.CreateSettings(location, new RemoteCredentials("alice", "secret", false));
+        var folder = new CatalogRecord("sftp-test", "SFTP", CatalogRecordKind.Folder)
         {
-            ConnectFailure = () => new RemoteHostKeyException("example.com:22", "SHA256:abc", changed: false),
+            SourceType = "sftp",
+            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
         };
-
-        var exception = Assert.Throws<RemoteHostKeyException>(() =>
-            new RemoteCatalogScanner(connector).Scan(new RemoteScanOptions(
-                "sftp://example.com/", "alice", "secret", false, null, null, false)));
-
-        Assert.Equal("example.com:22", exception.Target);
-        Assert.Equal("SHA256:abc", exception.Fingerprint);
-        Assert.False(exception.Changed);
-    }
-
-    [Fact]
-    public void LoginDialog_SftpScheme_ExposesKeyAuthenticationFlow()
-    {
-        var viewModel = LoginDialogViewModel.FromAddress("sftp://example.com:2222/pub");
-
-        Assert.True(viewModel.IsSftp);
-        Assert.False(viewModel.IsAnonymousAvailable);
-        Assert.Equal(2222, viewModel.Port);
-        Assert.False(viewModel.ConfirmCommand.CanExecute(null));
-
-        viewModel.Username = "alice";
-        viewModel.Password = "secret";
-        Assert.True(viewModel.ConfirmCommand.CanExecute(null));
-
-        viewModel.AuthMethodIndex = 1;
-        Assert.True(viewModel.IsKeyAuthentication);
-        Assert.False(viewModel.ConfirmCommand.CanExecute(null));
-        viewModel.KeyFilePath = Path.Combine("keys", "id_ed25519");
-        Assert.True(viewModel.ConfirmCommand.CanExecute(null));
-
-        viewModel.Port = 3333;
-        Assert.Equal("sftp://example.com:3333/pub", viewModel.EffectiveAddress);
-    }
-
-    [Fact]
-    public async System.Threading.Tasks.Task SftpHostKeyFields_CheckAndTrust_IsExplicitAndPersistent()
-    {
-        var service = new SftpHostKeyService(new SftpHostKeyFileStore(storePath), (_, _, _) =>
-            new SftpHostKeyInfo("SHA256:probe", "ssh-ed25519"));
-        var login = LoginDialogViewModel.FromAddress("sftp://example.com/pub");
-        using var fields = new SftpHostKeyFieldsViewModel(login, service);
-
-        Assert.False(fields.TrustHostKeyCommand.CanExecute(null));
-        Assert.True(fields.CheckHostKeyCommand.CanExecute(null));
-
-        await fields.CheckHostKeyCommand.ExecuteAsync(null);
-        Assert.Equal("SHA256:probe", fields.HostKeyFingerprint);
-        Assert.False(fields.HostKeyIsTrusted);
-        Assert.True(fields.TrustHostKeyCommand.CanExecute(null));
-
-        fields.TrustHostKeyCommand.Execute(null);
-        Assert.True(fields.HostKeyIsTrusted);
-        Assert.False(fields.TrustHostKeyCommand.CanExecute(null));
-        Assert.Equal(SftpHostKeyState.Trusted, service.Evaluate("example.com", 22, "SHA256:probe"));
-
-        var reopenedLogin = LoginDialogViewModel.FromAddress("sftp://example.com/pub");
-        using var reopened = new SftpHostKeyFieldsViewModel(reopenedLogin, service);
-        Assert.True(reopened.HostKeyIsTrusted);
-        Assert.Equal("SHA256:probe", reopened.HostKeyFingerprint);
-    }
-
-    [Fact]
-    public async System.Threading.Tasks.Task SftpHostKeyFields_ChangedHostKey_OffersReplacement()
-    {
-        var service = new SftpHostKeyService(new SftpHostKeyFileStore(storePath), (_, _, _) =>
-            new SftpHostKeyInfo("SHA256:new", "ssh-ed25519"));
-        service.Trust("example.com", 22, new SftpHostKeyInfo("SHA256:old", "ssh-rsa"));
-
-        var login = LoginDialogViewModel.FromAddress("sftp://example.com/pub");
-        using var fields = new SftpHostKeyFieldsViewModel(login, service);
-        Assert.Equal("SHA256:old", fields.HostKeyFingerprint);
-        Assert.True(fields.HostKeyIsTrusted);
-
-        await fields.CheckHostKeyCommand.ExecuteAsync(null);
-        Assert.False(fields.HostKeyIsTrusted);
-        Assert.Equal("SHA256:new", fields.HostKeyFingerprint);
-        Assert.Equal("Replace", fields.HostKeyTrustButtonLabel);
-
-        fields.TrustHostKeyCommand.Execute(null);
-        Assert.Equal(SftpHostKeyState.Trusted, service.Evaluate("example.com", 22, "SHA256:new"));
-    }
-
-    [Fact]
-    public void SftpHostKeyFields_EndpointChangeResetsThePresentedKey()
-    {
-        var service = new SftpHostKeyService(new SftpHostKeyFileStore(storePath), (_, _, _) =>
-            new SftpHostKeyInfo("SHA256:probe", "ssh-ed25519"));
-        var login = LoginDialogViewModel.FromAddress("sftp://example.com/pub");
-        using var fields = new SftpHostKeyFieldsViewModel(login, service);
-
-        login.Port = 2222;
-
-        Assert.False(fields.HostKeyIsTrusted);
-        Assert.Equal(string.Empty, fields.HostKeyFingerprint);
+        await source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(), CancellationToken.None);
+        return catalog;
     }
 
     public void Dispose()
@@ -251,13 +156,11 @@ public sealed class SftpCatalogProviderTests : IDisposable
         workspace.Dispose();
     }
 
-    private sealed class FakeSftpConnector : IRemoteCatalogConnector
+    private sealed class FakeSftpConnector : IFtpTransport
     {
         private readonly IRemoteCatalogSession session;
 
         public FakeSftpConnector(IRemoteCatalogSession session) => this.session = session;
-
-        public Func<Exception>? ConnectFailure { get; init; }
 
         public object Icon { get; } = new Avalonia.Media.DrawingImage();
 
@@ -268,57 +171,12 @@ public sealed class SftpCatalogProviderTests : IDisposable
         public RemoteTlsMode DefaultTlsMode => RemoteTlsMode.Off;
         public StringComparer PathComparer => StringComparer.Ordinal;
 
-        public string NormalizePath(string? path) => FtpPathNormalize(path);
+        public string NormalizePath(string? path) => FtpPath.Normalize(path);
 
         public bool CanConfirmCredentials(RemoteCredentials credentials) => true;
 
-        public (string Username, string Password) ResolveCredentials(RemoteCredentials credentials) =>
-            (credentials.Username ?? string.Empty, credentials.Password ?? string.Empty);
-
-        public RemoteConnectionException ConnectionFailed(RemoteLocation location, Exception? cause = null, string? detail = null) =>
-            new("sftp", location.Host, cause, detail);
-
-        public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials, CancellationToken cancellationToken)
-        {
-            if (ConnectFailure is not null)
-            {
-                throw ConnectFailure();
-            }
-
-            return session;
-        }
-
-        private static string FtpPathNormalize(string? path)
-        {
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                return "/";
-            }
-
-            var parts = path.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-            var stack = new List<string>(parts.Length);
-            foreach (var part in parts)
-            {
-                if (part == ".")
-                {
-                    continue;
-                }
-
-                if (part == "..")
-                {
-                    if (stack.Count > 0)
-                    {
-                        stack.RemoveAt(stack.Count - 1);
-                    }
-
-                    continue;
-                }
-
-                stack.Add(part);
-            }
-
-            return stack.Count == 0 ? "/" : "/" + string.Join("/", stack);
-        }
+        public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials,
+            CancellationToken cancellationToken) => session;
     }
 
     private sealed class FakeSftpSession : IRemoteCatalogSession

@@ -17,7 +17,7 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Views;
 
 internal sealed class RemoteSourceSetupView : UserControl
 {
-    private readonly IRemoteCatalogConnector connector;
+    private readonly IFtpTransport connector;
     private readonly TextBox host;
     private readonly TextBox port;
     private readonly TextBox path;
@@ -32,7 +32,7 @@ internal sealed class RemoteSourceSetupView : UserControl
     private readonly Endpoint endpoint = new();
     private readonly SftpHostKeyFieldsViewModel? trust;
 
-    internal RemoteSourceSetupView(IRemoteCatalogConnector connector)
+    internal RemoteSourceSetupView(IFtpTransport connector)
     {
         this.connector = connector;
         var isSftp = connector is SftpCatalogConnector;
@@ -136,7 +136,7 @@ internal sealed class RemoteSourceSetupView : UserControl
         }
 
         var location = new RemoteLocation(connector.Scheme, endpoint.Host, endpoint.Port, connector.NormalizePath(path.Text),
-            string.Empty, (RemoteTlsMode)tls.SelectedIndex);
+            new UriBuilder(connector.Scheme, endpoint.Host, endpoint.Port).Uri.AbsoluteUri, (RemoteTlsMode)tls.SelectedIndex);
         var credentials = new RemoteCredentials(username.Text, password.Text, anonymous.IsChecked == true,
             useKeyFile.IsChecked == true ? RemoteAuthMethod.PrivateKey : RemoteAuthMethod.Password,
             keyFile.Text, keyPassphrase.Text);

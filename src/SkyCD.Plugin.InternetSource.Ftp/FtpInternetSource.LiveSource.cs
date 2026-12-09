@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.Json;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Plugin.InternetSource.Ftp.Views;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
@@ -15,25 +17,16 @@ namespace SkyCD.Plugin.InternetSource.Ftp;
 
 public sealed partial class FtpInternetSource
 {
-    private const string HostSetting = "skycd.ftp_host";
-    private const string PortSetting = "skycd.ftp_port";
-    private const string PathSetting = "skycd.ftp_path";
-    private const string TlsSetting = "skycd.ftp_tls";
-    private const string UsernameSetting = "skycd.ftp_username";
-    private const string PasswordSetting = "skycd.ftp_password";
-    private const string AnonymousSetting = "skycd.ftp_anonymous";
-    private const string KeyFileSetting = "skycd.sftp_key_file";
-    private const string KeyPassphraseSetting = "skycd.sftp_key_passphrase";
-    private const string AuthMethodSetting = "skycd.sftp_auth_method";
+    private const string ConnectionProperty = "skycd.remote_connection";
     private const string RemoteRecordId = "skycd.ftp_record_id";
     private const string RemoteSourceFolder = "skycd.ftp_source_folder";
-    private const string SyncEnabled = "skycd.ftp_sync_enabled";
+    private const string SyncEnabled = "skycd.remote_sync_enabled";
     private const string InitialScanComplete = "skycd.ftp_initial_scan_complete";
     private readonly ICatalogService? catalog;
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
-    public IReadOnlyCollection<string> SupportedFolderTypes => Schemes;
-    public string[] SecretPropertiesNames => [UsernameSetting, PasswordSetting, KeyFileSetting, KeyPassphraseSetting];
+    public IReadOnlyCollection<string> SupportedFolderTypes => Connectors.Select(connector => connector.Scheme).ToArray();
+    public string[] SecretPropertiesNames => [ConnectionProperty];
 
     public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
         string? catalogParentId, CancellationToken cancellationToken = default)
@@ -49,21 +42,21 @@ public sealed partial class FtpInternetSource
     }
 
     internal static IReadOnlyDictionary<string, string?> CreateSettings(RemoteLocation location, RemoteCredentials credentials,
-        bool syncEnabled = false) =>
-        new Dictionary<string, string?>
+        bool syncEnabled = false)
+    {
+        var savedCredentials = credentials.Anonymous
+            ? new RemoteCredentials(null, null, anonymous: true)
+            : new RemoteCredentials(credentials.Username,
+                credentials.AuthMethod == RemoteAuthMethod.Password ? credentials.Password : null, anonymous: false,
+                credentials.AuthMethod,
+                credentials.AuthMethod == RemoteAuthMethod.PrivateKey ? credentials.KeyFilePath : null,
+                credentials.AuthMethod == RemoteAuthMethod.PrivateKey ? credentials.KeyFilePassphrase : null);
+        return new Dictionary<string, string?>
         {
-            [HostSetting] = location.Host,
-            [PortSetting] = location.Port.ToString(CultureInfo.InvariantCulture),
-            [PathSetting] = location.Path,
-            [TlsSetting] = location.TlsMode.ToString(),
+            [ConnectionProperty] = JsonSerializer.Serialize(new ConnectionSettings(location, savedCredentials)),
             [SyncEnabled] = syncEnabled.ToString(),
-            [AnonymousSetting] = credentials.Anonymous.ToString(),
-            [UsernameSetting] = credentials.Anonymous ? null : credentials.Username,
-            [PasswordSetting] = credentials.Anonymous || credentials.AuthMethod != RemoteAuthMethod.Password ? null : credentials.Password,
-            [AuthMethodSetting] = credentials.AuthMethod.ToString(),
-            [KeyFileSetting] = credentials.AuthMethod == RemoteAuthMethod.PrivateKey ? credentials.KeyFilePath : null,
-            [KeyPassphraseSetting] = credentials.AuthMethod == RemoteAuthMethod.PrivateKey ? credentials.KeyFilePassphrase : null,
         };
+    }
 
     public async Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
     {
@@ -79,22 +72,15 @@ public sealed partial class FtpInternetSource
             return;
         }
 
-        var host = Setting(HostSetting);
-        if (string.IsNullOrWhiteSpace(host) || !int.TryParse(Setting(PortSetting), NumberStyles.None,
-                CultureInfo.InvariantCulture, out var port) || port is < 1 or > 65535)
+        if (Setting(ConnectionProperty) is not { } saved ||
+            JsonSerializer.Deserialize<ConnectionSettings>(saved) is not { Credentials: not null } connection ||
+            connection.Location.Scheme != connector.Scheme)
         {
             return;
         }
 
-        var location = new RemoteLocation(connector.Scheme, host, port, connector.NormalizePath(Setting(PathSetting)),
-            new UriBuilder(connector.Scheme, host, port).Uri.AbsoluteUri,
-            Enum.TryParse<RemoteTlsMode>(Setting(TlsSetting), out var tls) ? tls : connector.DefaultTlsMode);
-        var credentials = new RemoteCredentials(Setting(UsernameSetting), Setting(PasswordSetting),
-            bool.TryParse(Setting(AnonymousSetting), out var anonymous) && anonymous,
-            Enum.TryParse<RemoteAuthMethod>(Setting(AuthMethodSetting), out var method) ? method : RemoteAuthMethod.Password,
-            Setting(KeyFileSetting), Setting(KeyPassphraseSetting));
-        var records = await Task.Run(() => ReadRecords(connector, location, credentials, folder.Id, cancellationToken), cancellationToken)
-            .ConfigureAwait(false);
+        var records = await Task.Run(() => ReadRecords(connector, connection.Location, connection.Credentials,
+            folder.Id, cancellationToken), cancellationToken).ConfigureAwait(false);
         foreach (var record in records.Values)
         {
             await catalog.UpsertAsync(token, record, cancellationToken).ConfigureAwait(false);
@@ -118,7 +104,9 @@ public sealed partial class FtpInternetSource
         }
     }
 
-    private static Dictionary<string, CatalogRecord> ReadRecords(IRemoteCatalogConnector connector, RemoteLocation location,
+    private sealed record ConnectionSettings(RemoteLocation Location, RemoteCredentials Credentials);
+
+    private static Dictionary<string, CatalogRecord> ReadRecords(IFtpTransport connector, RemoteLocation location,
         RemoteCredentials credentials, string folderId, CancellationToken cancellationToken)
     {
         var records = new Dictionary<string, CatalogRecord>(connector.PathComparer);
