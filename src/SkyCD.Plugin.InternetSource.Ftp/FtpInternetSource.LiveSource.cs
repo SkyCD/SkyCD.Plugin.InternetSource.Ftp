@@ -27,6 +27,8 @@ public sealed partial class FtpInternetSource
     private const string AuthMethodSetting = "skycd.sftp_auth_method";
     private const string RemoteRecordId = "skycd.ftp_record_id";
     private const string RemoteSourceFolder = "skycd.ftp_source_folder";
+    private const string SyncEnabled = "skycd.ftp_sync_enabled";
+    private const string InitialScanComplete = "skycd.ftp_initial_scan_complete";
     private readonly ICatalogService? catalog;
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
@@ -46,13 +48,15 @@ public sealed partial class FtpInternetSource
         return Task.FromResult<PluginConfigurationPage?>(new(() => view, view.AcceptAsync, view.Release));
     }
 
-    internal static IReadOnlyDictionary<string, string?> CreateSettings(RemoteLocation location, RemoteCredentials credentials) =>
+    internal static IReadOnlyDictionary<string, string?> CreateSettings(RemoteLocation location, RemoteCredentials credentials,
+        bool syncEnabled = false) =>
         new Dictionary<string, string?>
         {
             [HostSetting] = location.Host,
             [PortSetting] = location.Port.ToString(CultureInfo.InvariantCulture),
             [PathSetting] = location.Path,
             [TlsSetting] = location.TlsMode.ToString(),
+            [SyncEnabled] = syncEnabled.ToString(),
             [AnonymousSetting] = credentials.Anonymous.ToString(),
             [UsernameSetting] = credentials.Anonymous ? null : credentials.Username,
             [PasswordSetting] = credentials.Anonymous || credentials.AuthMethod != RemoteAuthMethod.Password ? null : credentials.Password,
@@ -69,6 +73,12 @@ public sealed partial class FtpInternetSource
         }
 
         string? Setting(string key) => folder.Properties.GetValueOrDefault(key) as string;
+        var scanned = Equals(folder.Properties.GetValueOrDefault(InitialScanComplete), true);
+        if (scanned && !string.Equals(Setting(SyncEnabled), bool.TrueString, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
         var host = Setting(HostSetting);
         if (string.IsNullOrWhiteSpace(host) || !int.TryParse(Setting(PortSetting), NumberStyles.None,
                 CultureInfo.InvariantCulture, out var port) || port is < 1 or > 65535)
@@ -97,6 +107,14 @@ public sealed partial class FtpInternetSource
             {
                 await catalog.DeleteAsync(token, id, cancellationToken).ConfigureAwait(false);
             }
+        }
+
+        if (!scanned)
+        {
+            await catalog.UpsertAsync(token, folder with
+            {
+                Properties = new Dictionary<string, object?> { [InitialScanComplete] = true }
+            }, cancellationToken).ConfigureAwait(false);
         }
     }
 

@@ -30,11 +30,21 @@ public sealed class LiveSourceRegistrationTests
 
         await provider.RegisterAsync(folder, token, CancellationToken.None);
 
-        var entry = Assert.Single(catalog.Writes);
+        var entry = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogRecordKind.File);
         Assert.Same(token, entry.Token);
         Assert.Equal("nested/report.txt", entry.Record.Path);
         Assert.Equal(42, entry.Record.Size);
         Assert.Equal((token, "/pub/old.txt"), Assert.Single(catalog.Deletes));
+
+        var initialScan = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogRecordKind.Folder);
+        catalog.Writes.Clear();
+        catalog.Deletes.Clear();
+        await provider.RegisterAsync(folder with
+        {
+            Properties = folder.Properties.Concat(initialScan.Record.Properties).ToDictionary()
+        }, token, CancellationToken.None);
+        Assert.Empty(catalog.Writes);
+        Assert.Empty(catalog.Deletes);
     }
 
     [Fact]

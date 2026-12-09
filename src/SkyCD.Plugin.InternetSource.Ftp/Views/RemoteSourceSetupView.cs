@@ -27,6 +27,7 @@ internal sealed class RemoteSourceSetupView : UserControl
     private readonly TextBox keyPassphrase;
     private readonly CheckBox anonymous;
     private readonly CheckBox useKeyFile;
+    private readonly CheckBox keepUpdated;
     private readonly ComboBox tls;
     private readonly Endpoint endpoint = new();
     private readonly SftpHostKeyFieldsViewModel? trust;
@@ -58,6 +59,8 @@ internal sealed class RemoteSourceSetupView : UserControl
         };
         AutomationProperties.SetName(tls, "TLS mode");
         fields.Children.Add(tls);
+        keepUpdated = new CheckBox { Content = "Sync automatically", IsChecked = false };
+        fields.Children.Add(keepUpdated);
         if (!isSftp)
         {
             var defaultPort = connector.DefaultPort.ToString(CultureInfo.InvariantCulture);
@@ -152,7 +155,7 @@ internal sealed class RemoteSourceSetupView : UserControl
             return new PluginConfigurationResult
             {
                 Success = true,
-                Settings = FtpInternetSource.CreateSettings(location, credentials),
+                Settings = FtpInternetSource.CreateSettings(location, credentials, keepUpdated.IsChecked == true),
             };
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
