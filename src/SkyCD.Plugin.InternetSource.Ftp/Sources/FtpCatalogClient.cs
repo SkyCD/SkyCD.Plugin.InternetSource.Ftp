@@ -18,7 +18,7 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 /// contract and onto the SkyCD exception semantics. One instance serves one scheme: plain
 /// <c>ftp://</c> or <c>ftps://</c> with implicit TLS (#623).
 /// </summary>
-public sealed class FtpCatalogConnector : IRemoteCatalogConnector
+internal sealed class FtpCatalogConnector : IFtpTransport
 {
     private readonly string scheme;
     private readonly int defaultPort;

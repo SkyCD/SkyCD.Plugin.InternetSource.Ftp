@@ -9,7 +9,6 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
-using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;

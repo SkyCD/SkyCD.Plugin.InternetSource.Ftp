@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text.Json;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
+using SkyCD.Plugin.InternetSource.Ftp.Views;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Services;
+
+namespace SkyCD.Plugin.InternetSource.Ftp;
+
+public sealed partial class FtpInternetSource
+{
+    private const string ConnectionProperty = "skycd.remote_connection";
+    private const string RemoteRecordId = "skycd.ftp_record_id";
+    private const string RemoteSourceFolder = "skycd.ftp_source_folder";
+    private const string SyncEnabled = "skycd.remote_sync_enabled";
+    private const string InitialScanComplete = "skycd.ftp_initial_scan_complete";
+    private readonly ICatalogService? catalog;
+    private readonly ConcurrentDictionary<string, RegisteredConnection> registered = new(StringComparer.Ordinal);
+
+    public LiveSourceType Type => LiveSourceType.InternetSource;
+    public IReadOnlyCollection<string> SupportedFolderTypes => Connectors.Select(connector => connector.Scheme).ToArray();
+    public string[] SecretPropertiesNames => [ConnectionProperty];
+
+    public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
+        string? catalogParentId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (Connectors.FirstOrDefault(connector => connector.Scheme == folderType) is not { } connector)
+        {
+            return Task.FromResult<PluginConfigurationPage?>(null);
+        }
+
+        var view = new RemoteSourceSetupView(connector);
+        return Task.FromResult<PluginConfigurationPage?>(new(() => view, view.AcceptAsync, view.Release));
+    }
+
+    internal static IReadOnlyDictionary<string, string?> CreateSettings(RemoteLocation location, RemoteCredentials credentials,
+        bool syncEnabled = false)
+    {
+        var savedCredentials = credentials.Anonymous
+            ? new RemoteCredentials(null, null, anonymous: true)
+            : new RemoteCredentials(credentials.Username,
+                credentials.AuthMethod == RemoteAuthMethod.Password ? credentials.Password : null, anonymous: false,
+                credentials.AuthMethod,
+                credentials.AuthMethod == RemoteAuthMethod.PrivateKey ? credentials.KeyFilePath : null,
+                credentials.AuthMethod == RemoteAuthMethod.PrivateKey ? credentials.KeyFilePassphrase : null);
+        return new Dictionary<string, string?>
+        {
+            [ConnectionProperty] = JsonSerializer.Serialize(new ConnectionSettings(location, savedCredentials)),
+            [SyncEnabled] = syncEnabled.ToString(),
+        };
+    }
+
+    public async Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+    {
+        if (catalog is null || Connectors.FirstOrDefault(connector => connector.Scheme == folder.SourceType) is not { } connector)
+        {
+            return;
+        }
+
+        string? Setting(string key) => folder.Properties.GetValueOrDefault(key) as string;
+        if (Setting(ConnectionProperty) is not { } saved ||
+            JsonSerializer.Deserialize<ConnectionSettings>(saved) is not { Credentials: not null } connection ||
+            connection.Location.Scheme != connector.Scheme)
+        {
+            return;
+        }
+
+        var scanned = Equals(folder.Properties.GetValueOrDefault(InitialScanComplete), true);
+        if (scanned && !string.Equals(Setting(SyncEnabled), bool.TrueString, StringComparison.OrdinalIgnoreCase))
+        {
+            registered[folder.Id] = new(token, connector, connection);
+            return;
+        }
+
+        var records = await Task.Run(() => ReadRecords(connector, connection.Location, connection.Credentials,
+            folder.Id, cancellationToken), cancellationToken).ConfigureAwait(false);
+        foreach (var record in records.Values)
+        {
+            await catalog.UpsertAsync(token, record, cancellationToken).ConfigureAwait(false);
+        }
+
+        await foreach (var record in catalog.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (Equals(record.Properties.GetValueOrDefault(RemoteSourceFolder), folder.Id) &&
+                record.Properties.GetValueOrDefault(RemoteRecordId) is string id && !records.ContainsKey(id))
+            {
+                await catalog.DeleteAsync(token, id, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        if (!scanned)
+        {
+            await catalog.UpsertAsync(token, folder with
+            {
+                Properties = new Dictionary<string, object?> { [InitialScanComplete] = true }
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        registered[folder.Id] = new(token, connector, connection);
+    }
+
+    private sealed record ConnectionSettings(RemoteLocation Location, RemoteCredentials Credentials);
+
+    private static Dictionary<string, CatalogRecord> ReadRecords(IFtpTransport connector, RemoteLocation location,
+        RemoteCredentials credentials, string folderId, CancellationToken cancellationToken)
+    {
+        var records = new Dictionary<string, CatalogRecord>(connector.PathComparer);
+        var pending = new Stack<(string Directory, string Prefix)>();
+        var visited = new HashSet<string>(connector.PathComparer) { location.Path };
+        pending.Push((location.Path, string.Empty));
+        using var session = connector.Connect(location, credentials, cancellationToken);
+        while (pending.TryPop(out var folder))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var entry in session.ListDirectory(folder.Directory))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (string.IsNullOrEmpty(entry.Name) || entry.Name is "." or ".." || entry.Name.Contains('/') ||
+                    entry.Name.Any(char.IsControl))
+                {
+                    continue;
+                }
+
+                var path = folder.Prefix + entry.Name;
+                if (entry.IsDirectory)
+                {
+                    if (visited.Add(entry.VisitedIdentity ?? entry.FullName))
+                    {
+                        pending.Push((entry.FullName, path + "/"));
+                    }
+                    continue;
+                }
+
+                var properties = entry.Properties is { } sourceProperties
+                    ? new Dictionary<string, object?>(sourceProperties) : new Dictionary<string, object?>();
+                var transferPath = "/" + folderId + location.Path.TrimEnd('/') + "/" + path;
+                properties[RemoteRecordId] = transferPath;
+                properties[RemoteSourceFolder] = folderId;
+                properties["RemotePath"] = entry.FullName;
+                properties["RealPath"] = entry.DirectoryPath;
+                if (entry.Permission is not null)
+                {
+                    properties["Permission"] = entry.Permission;
+                }
+
+                if (entry.ModifiedUtc is { } modified)
+                {
+                    properties["FileDateTime"] = modified.ToString("O", CultureInfo.InvariantCulture);
+                }
+                records[transferPath] = new CatalogRecord(transferPath, entry.Name, CatalogRecordKind.File)
+                {
+                    Path = path,
+                    Size = entry.Size,
+                    Properties = properties,
+                };
+            }
+        }
+
+        return records;
+    }
+
+    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
+    {
+        foreach (var registration in registered)
+        {
+            if (ReferenceEquals(registration.Value.Token, token))
+            {
+                registered.TryRemove(registration);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private sealed record RegisteredConnection(ICatalogMediaToken Token, IFtpTransport Transport, ConnectionSettings Settings);
+}

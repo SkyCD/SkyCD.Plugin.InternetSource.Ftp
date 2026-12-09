@@ -2,7 +2,6 @@ using System.Linq;
 using Avalonia.Media;
 using SkyCD.SDK.Services;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.Presentation.Scanning;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using Xunit;
 
@@ -22,7 +21,7 @@ public sealed class RemoteCatalogProviderTests
             connector => Assert.Equal("ftp", connector.Scheme),
             connector => Assert.Equal("ftps", connector.Scheme),
             connector => Assert.Equal("sftp", connector.Scheme));
-        Assert.Equal(["ftp", "ftps", "sftp"], provider.Schemes);
+        Assert.Equal(["ftp", "ftps", "sftp"], provider.SupportedFolderTypes);
     }
 
     [Fact]
@@ -46,27 +45,16 @@ public sealed class RemoteCatalogProviderTests
             reloaded.HostKeys.Evaluate("settings-storage.example", 22, "SHA256:abc"));
     }
 
-    [Theory]
-    [InlineData("example.com", 21, "/")]
-    [InlineData("ftp://example.com/a//b/../c/", 21, "/a/c")]
-    [InlineData("ftp://example.com:2121/a%20b/", 2121, "/a b")]
-    public void Parse_FtpDefaultsAndNormalizesPath(string address, int port, string path)
-    {
-        var location = RemoteLocationParser.Parse(address);
-        Assert.Equal("ftp", location.Scheme);
-        Assert.Equal(port, location.Port);
-        Assert.Equal(path, location.Path);
-    }
-
     [Fact]
-    public void Registry_FtpsScheme_UsesImplicitTlsAndPort990()
+    public void FtpsDefaultsToImplicitTlsAndPort990()
     {
-        var ftps = RemoteCatalogProviderRegistry.Default.Get("ftps");
-        Assert.IsType<FtpCatalogConnector>(ftps);
+        var provider = new FtpInternetSource(RemoteCatalogTestSetup.Icons, new RemoteCatalogTestSetup.TestSettingsStorage());
+        var ftps = Assert.Single(provider.Connectors, transport => transport.Scheme == "ftps");
         Assert.Equal(990, ftps.DefaultPort);
         Assert.Equal(RemoteTlsMode.Implicit, ftps.DefaultTlsMode);
-        Assert.Equal(RemoteTlsMode.Off, RemoteCatalogProviderRegistry.Default.Get("ftp").DefaultTlsMode);
+        Assert.Equal(RemoteTlsMode.Off, Assert.Single(provider.Connectors, transport => transport.Scheme == "ftp").DefaultTlsMode);
     }
+
     private sealed class RecordingIconResolver : IPluginIconResolver
     {
         public DrawingImage Image { get; } = new();

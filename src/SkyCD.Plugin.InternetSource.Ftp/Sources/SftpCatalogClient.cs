@@ -19,22 +19,22 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 /// maps the negotiated state onto the catalog session contract and onto the SkyCD exception
 /// semantics, and enforces host-key trust through <see cref="SftpHostKeyService"/>.
 /// </summary>
-public sealed class SftpCatalogConnector : IRemoteCatalogConnector
+internal sealed class SftpCatalogConnector : IFtpTransport
 {
     private readonly SftpHostKeyService hostKeys;
     private readonly IPluginIconResolver iconResolver;
 
-    public SftpCatalogConnector(IPluginIconResolver iconResolver)
+    internal SftpCatalogConnector(IPluginIconResolver iconResolver)
         : this(new SftpHostKeyService(SftpHostKeyFileStore.Default, ProbeServer), iconResolver)
     {
     }
 
-    internal SftpCatalogConnector(IPluginIconResolver iconResolver, IPluginDataStorage settingsStorage)
+    public SftpCatalogConnector(IPluginIconResolver iconResolver, IPluginDatabaseService settingsStorage)
         : this(new SftpHostKeyService(CreateSettingsStore(settingsStorage), ProbeServer), iconResolver)
     {
     }
 
-    private static SftpHostKeyStorageStore CreateSettingsStore(IPluginDataStorage settingsStorage)
+    private static SftpHostKeyStorageStore CreateSettingsStore(IPluginDatabaseService settingsStorage)
     {
         var store = new SftpHostKeyStorageStore(settingsStorage.OpenCollection("sftp-known-hosts"));
         store.MigrateFrom(SftpHostKeyFileStore.Default);

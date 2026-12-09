@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
+using SkyCD.SDK.Capabilities.Catalog;
+using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Services;
+using Xunit;
+
+namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
+
+public sealed class LiveSourceRegistrationTests
+{
+    [Fact]
+    public async Task RegistrationImportsRemoteTreeAndRemovesOnlyMissingEntriesFromItsFolder()
+    {
+        var catalog = new TestCatalog();
+        var provider = new FtpInternetSource([new TestConnector()], catalog);
+        var location = new RemoteLocation("ftp", "example.com", 21, "/pub", "ftp://example.com/pub");
+        var settings = FtpInternetSource.CreateSettings(location, new RemoteCredentials(null, null, anonymous: true));
+        var folder = new CatalogRecord("source", "Feed", CatalogRecordKind.Folder)
+        {
+            SourceType = "ftp",
+            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+        };
+        var token = new TestToken();
+
+        await provider.RegisterAsync(folder, token, CancellationToken.None);
+
+        var entry = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogRecordKind.File);
+        Assert.Same(token, entry.Token);
+        Assert.Equal("nested/report.txt", entry.Record.Path);
+        Assert.Equal(42, entry.Record.Size);
+        Assert.Equal((token, "/pub/old.txt"), Assert.Single(catalog.Deletes));
+
+        var initialScan = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogRecordKind.Folder);
+        catalog.Writes.Clear();
+        catalog.Deletes.Clear();
+        await provider.RegisterAsync(folder with
+        {
+            Properties = folder.Properties.Concat(initialScan.Record.Properties).ToDictionary()
+        }, token, CancellationToken.None);
+        Assert.Empty(catalog.Writes);
+        Assert.Empty(catalog.Deletes);
+
+        var files = Assert.IsAssignableFrom<IRemoteCatalogFileSession>(provider);
+        using var destination = new MemoryStream();
+        await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
+            files.CopyFileToAsync("/source/other/report.txt", destination, CancellationToken.None));
+        Assert.Empty(destination.ToArray());
+
+        await files.CopyFileToAsync(entry.Record.Id, destination, CancellationToken.None);
+        Assert.Equal(new byte[] { 42 }, destination.ToArray());
+
+        await provider.UnregisterAsync(token, CancellationToken.None);
+        await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
+            files.CopyFileToAsync(entry.Record.Id, destination, CancellationToken.None));
+
+    }
+
+    [Fact]
+    public async Task RegistrationReadsNestedFilesFromFtpServer()
+    {
+        using var server = new ScriptedFtpServer();
+        var modified = new DateTime(2026, 12, 9, 10, 0, 0, DateTimeKind.Utc);
+        var root = new ScriptedDirectory("/", modified);
+        var child = new ScriptedDirectory("reports", modified);
+        child.Files.Add(new ScriptedFile("annual.txt", 42, modified));
+        root.Children.Add(child);
+        server.Directories["/"] = root;
+        server.Directories["/reports"] = child;
+        var catalog = new TestCatalog();
+        var provider = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], catalog);
+        var location = new RemoteLocation("ftp", "127.0.0.1", server.Port, "/", $"ftp://127.0.0.1:{server.Port}/");
+        var settings = FtpInternetSource.CreateSettings(location, new RemoteCredentials(server.Username, server.Password, false));
+        var folder = new CatalogRecord("scripted", "Reports", CatalogRecordKind.Folder)
+        {
+            SourceType = "ftp",
+            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+        };
+
+        await provider.RegisterAsync(folder, new TestToken(), CancellationToken.None);
+
+        var file = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogRecordKind.File).Record;
+        Assert.Equal("/scripted/reports/annual.txt", file.Id);
+        Assert.Equal("reports/annual.txt", file.Path);
+        Assert.Equal(42, file.Size);
+        Assert.Empty(catalog.Deletes);
+    }
+
+    [Fact]
+    public async Task IncompleteListingKeepsThePreviousCatalogEntries()
+    {
+        var catalog = new TestCatalog();
+        var provider = new FtpInternetSource([new TestConnector { FailListing = true }], catalog);
+        var location = new RemoteLocation("ftp", "example.com", 21, "/pub", "ftp://example.com/pub");
+        var settings = FtpInternetSource.CreateSettings(location, new RemoteCredentials(null, null, anonymous: true),
+            syncEnabled: true);
+        var folder = new CatalogRecord("source", "Feed", CatalogRecordKind.Folder)
+        {
+            SourceType = "ftp",
+            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+        };
+
+        await Assert.ThrowsAsync<RemoteConnectionException>(
+            () => provider.RegisterAsync(folder, new TestToken(), CancellationToken.None));
+
+        Assert.Empty(catalog.Writes);
+        Assert.Empty(catalog.Deletes);
+    }
+
+    [Fact]
+    public async Task SftpSetupRequiresExplicitTrustBeforeOpeningTheServer()
+    {
+        var provider = new FtpInternetSource(RemoteCatalogTestSetup.Icons, new RemoteCatalogTestSetup.TestSettingsStorage());
+        using var page = Assert.IsType<PluginConfigurationPage>(await provider.GetFormFieldsForCreateAsync("sftp", null, null));
+        var view = Assert.IsAssignableFrom<UserControl>(page.Content);
+        var form = Assert.IsType<StackPanel>(view.Content);
+        form.Children.OfType<TextBox>().First().Text = "example.com";
+        var result = await page.AcceptAsync();
+        Assert.False(result.Success);
+        Assert.Contains("SSH host key", result.Error);
+    }
+
+    internal sealed class TestToken : ICatalogMediaToken;
+
+    private sealed class TestConnector : IFtpTransport
+    {
+        public bool FailListing { get; init; }
+        public string Scheme => "ftp";
+        public int DefaultPort => 21;
+        public RemoteTlsMode DefaultTlsMode => RemoteTlsMode.Off;
+        public StringComparer PathComparer => StringComparer.Ordinal;
+        public object Icon => this;
+        public string NormalizePath(string? path) => path ?? "/";
+        public bool CanConfirmCredentials(RemoteCredentials credentials) => true;
+        public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials,
+            CancellationToken cancellationToken) => new TestSession(FailListing);
+
+        private sealed class TestSession(bool failListing) : IRemoteCatalogFileSession
+        {
+            public IReadOnlyList<RemoteEntry> ListDirectory(string path) => path switch
+            {
+                "/pub" => [new("nested", "/pub/nested", "/pub", true, 0, null, null)],
+                "/pub/nested" when failListing => throw new RemoteConnectionException("ftp", "example.com"),
+                "/pub/nested" => [new("report.txt", "/pub/nested/report.txt", "/pub/nested", false, 42, null, null)],
+                _ => throw new InvalidOperationException(path),
+            };
+
+            public Task CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
+            {
+                Assert.Equal("/pub/nested/report.txt", path);
+                return destination.WriteAsync(new byte[] { 42 }, cancellationToken).AsTask();
+            }
+
+            public void Dispose()
+            {
+            }
+        }
+    }
+
+    internal sealed class TestCatalog : ICatalogService
+    {
+        public List<(ICatalogMediaToken Token, CatalogRecord Record)> Writes { get; } = [];
+        public List<(ICatalogMediaToken Token, string Id)> Deletes { get; } = [];
+        public string? OpenedCatalogPath => null;
+
+        public async IAsyncEnumerable<CatalogRecord> ReadDocumentsAsync(
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.CompletedTask;
+            foreach (var owner in new[] { "source", "other-source" })
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return new CatalogRecord(owner + "-old", "old.txt", CatalogRecordKind.File)
+                {
+                    Properties = new Dictionary<string, object?>
+                    {
+                        ["skycd.ftp_source_folder"] = owner,
+                        ["skycd.ftp_record_id"] = "/pub/old.txt"
+                    }
+                };
+            }
+        }
+
+        public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
+            CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record, CancellationToken cancellationToken = default)
+        {
+            Writes.Add((token, record));
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId, CancellationToken cancellationToken = default)
+        {
+            Deletes.Add((token, sourceRecordId));
+            return Task.CompletedTask;
+        }
+    }
+}

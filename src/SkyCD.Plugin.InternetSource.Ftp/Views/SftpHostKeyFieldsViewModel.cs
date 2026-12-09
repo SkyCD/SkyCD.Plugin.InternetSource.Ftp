@@ -18,7 +18,9 @@ public sealed partial class SftpHostKeyFieldsViewModel : ObservableObject, IDisp
 {
     private readonly IRemoteConnectionEndpoint endpoint;
     private readonly SftpHostKeyService hostKeys;
+    private readonly CancellationTokenSource lifetime = new();
     private SftpHostKeyInfo? presentedHostKey;
+    private bool disposed;
 
     internal SftpHostKeyFieldsViewModel(IRemoteConnectionEndpoint endpoint, SftpHostKeyService hostKeys)
     {
@@ -57,7 +59,8 @@ public sealed partial class SftpHostKeyFieldsViewModel : ObservableObject, IDisp
 
         try
         {
-            var presented = await Task.Run(() => hostKeys.FetchHostKey(host, port, CancellationToken.None));
+            var token = lifetime.Token;
+            var presented = await Task.Run(() => hostKeys.FetchHostKey(host, port, token), token);
             if (!IsSameEndpoint(host, port))
             {
                 return;
@@ -93,7 +96,18 @@ public sealed partial class SftpHostKeyFieldsViewModel : ObservableObject, IDisp
         SetHostKeyState(SftpHostKeyState.Trusted);
     }
 
-    public void Dispose() => endpoint.PropertyChanged -= OnEndpointChanged;
+    public void Dispose()
+    {
+        if (disposed)
+        {
+            return;
+        }
+
+        disposed = true;
+        lifetime.Cancel();
+        lifetime.Dispose();
+        endpoint.PropertyChanged -= OnEndpointChanged;
+    }
 
     private void OnEndpointChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -109,9 +123,9 @@ public sealed partial class SftpHostKeyFieldsViewModel : ObservableObject, IDisp
     }
 
     private bool HostKeysAllowed() =>
-        !string.IsNullOrWhiteSpace(endpoint.Host) && endpoint.Port is >= 1 and <= 65535;
+        !disposed && !string.IsNullOrWhiteSpace(endpoint.Host) && endpoint.Port is >= 1 and <= 65535;
 
-    private bool IsSameEndpoint(string host, int port) => endpoint.Host == host && endpoint.Port == port;
+    private bool IsSameEndpoint(string host, int port) => !disposed && endpoint.Host == host && endpoint.Port == port;
 
     private void RefreshState()
     {

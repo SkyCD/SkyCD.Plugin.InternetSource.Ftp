@@ -1,16 +1,13 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
+using System.Threading.Tasks;
 using FluentFTP;
-using SkyCD.Presentation.Operations;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.Presentation.Scanning;
-using SkyCD.TestSupport;
-using SkyCD.UI.Localization;
 using Xunit;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
@@ -29,10 +26,10 @@ public sealed class FtpsCatalogTransportTests
     // ------------------------------------------------------------------ helpers
 
     private static RemoteLocation Location(int port, string path = "/nested") =>
-        RemoteLocationParser.Parse($"ftps://127.0.0.1:{port}{path}");
+        new("ftps", "127.0.0.1", port, path, $"ftps://127.0.0.1:{port}{path}", RemoteTlsMode.Implicit);
 
     private static RemoteLocation ExplicitTlsLocation(int port, string path = "/nested") =>
-        RemoteLocationParser.Parse($"ftp://127.0.0.1:{port}{path}?tls=explicit");
+        new("ftp", "127.0.0.1", port, path, $"ftp://127.0.0.1:{port}{path}", RemoteTlsMode.Explicit);
 
     private static RemoteCredentials Credentials(string? password = Password) =>
         new(Username, password, anonymous: false);
@@ -59,11 +56,9 @@ public sealed class FtpsCatalogTransportTests
 
     private sealed class TempTree : IDisposable
     {
-        private readonly TestWorkspace workspace = new();
-
         public TempTree()
         {
-            Root = workspace.Root;
+            Root = Directory.CreateTempSubdirectory("skycd-ftps-").FullName;
             Directory.CreateDirectory(Path.Combine(Root, "nested", "child"));
             Write("nested/top.txt", 7);
             Write("nested/child/file.txt", 42);
@@ -79,49 +74,7 @@ public sealed class FtpsCatalogTransportTests
             File.SetLastWriteTimeUtc(path, new DateTime(2024, 5, 6, 7, 8, 9, DateTimeKind.Utc));
         }
 
-        public void Dispose() => workspace.Dispose();
-    }
-
-    /// <summary>Collects the progress events so retry behaviour can be asserted.</summary>
-    private sealed class RecordingProgress : IOperationProgress
-    {
-        public List<string> Messages { get; } = [];
-
-        public void Report(OperationProgressReport value)
-        {
-        }
-
-        public void ReportStage(string stageName, double? stagePercentage = null, double? overallPercentage = null, long? stageCurrent = null, long? stageTotal = null, long? overallCurrent = null, long? overallTotal = null) =>
-            Messages.Add(stageName);
-
-        public void ReportItem(string currentItem, double? stagePercentage = null, double? overallPercentage = null, long? stageCurrent = null, long? stageTotal = null, long? overallCurrent = null, long? overallTotal = null) =>
-            Messages.Add(currentItem);
-
-        public void ReportOverall(double? overallPercentage, long? overallCurrent = null, long? overallTotal = null, string? operationTitle = null)
-        {
-            if (!string.IsNullOrWhiteSpace(operationTitle))
-            {
-                Messages.Add(operationTitle);
-            }
-        }
-
-        public void ReportLog(OperationLogLevel level, string message, string? stage = null, string? itemPath = null, string? details = null) =>
-            Messages.Add(string.Join(" ", new[] { message, stage, itemPath, details }.Where(static value => !string.IsNullOrWhiteSpace(value))));
-
-        public void ReportInfo(string message, string? itemPath = null, string? stage = null) =>
-            ReportLog(OperationLogLevel.Information, message, stage, itemPath);
-
-        public void ReportWarning(string message, string? itemPath = null, string? stage = null) =>
-            ReportLog(OperationLogLevel.Warning, message, stage, itemPath);
-
-        public void ReportError(string message, Exception? exception = null, string? itemPath = null, string? stage = null) =>
-            ReportLog(OperationLogLevel.Error, message, stage, itemPath, exception?.Message);
-
-        public void ReportSkipped(string itemPath, string reason, string? stage = null) =>
-            Messages.Add(itemPath + " " + reason);
-
-        public void ReportFailed(string itemPath, string reason, string? stage = null, Exception? exception = null) =>
-            Messages.Add(itemPath + " " + reason + " " + exception?.Message);
+        public void Dispose() => Directory.Delete(Root, recursive: true);
     }
 
     // ------------------------------------------------------------------ implicit and explicit TLS
@@ -183,7 +136,7 @@ public sealed class FtpsCatalogTransportTests
 
         AssertTarget(exception, server.Port);
         Assert.Equal(
-            LocalizationService.Current.Format(TextKeys.RemoteCertificateValidationFailed, $"127.0.0.1:{server.Port}"),
+            RemoteCatalogMessages.Provider.Format(RemoteCatalogMessageKeys.CertificateValidationFailed, $"127.0.0.1:{server.Port}"),
             exception.Message);
         Assert.DoesNotContain(Password, exception.ToString(), StringComparison.Ordinal);
     }
@@ -203,7 +156,7 @@ public sealed class FtpsCatalogTransportTests
 
         AssertTarget(exception, server.Port);
         Assert.Equal(
-            LocalizationService.Current.Format(TextKeys.RemoteTlsUpgradeRejected, $"127.0.0.1:{server.Port}"),
+            RemoteCatalogMessages.Provider.Format(RemoteCatalogMessageKeys.TlsUpgradeRejected, $"127.0.0.1:{server.Port}"),
             exception.Message);
     }
 
@@ -220,7 +173,7 @@ public sealed class FtpsCatalogTransportTests
 
         AssertTarget(exception, server.Port);
         Assert.Equal(
-            LocalizationService.Current.Format(TextKeys.RemoteTlsDataProtectionRejected, $"127.0.0.1:{server.Port}"),
+            RemoteCatalogMessages.Provider.Format(RemoteCatalogMessageKeys.TlsDataProtectionRejected, $"127.0.0.1:{server.Port}"),
             exception.Message);
         Assert.DoesNotContain(Password, exception.ToString(), StringComparison.Ordinal);
     }
@@ -237,7 +190,7 @@ public sealed class FtpsCatalogTransportTests
 
         AssertTarget(exception, server.Port);
         Assert.Equal(
-            LocalizationService.Current.Format(TextKeys.RemoteTlsHandshakeFailed, $"127.0.0.1:{server.Port}"),
+            RemoteCatalogMessages.Provider.Format(RemoteCatalogMessageKeys.TlsHandshakeFailed, $"127.0.0.1:{server.Port}"),
             exception.Message);
     }
 
@@ -289,29 +242,23 @@ public sealed class FtpsCatalogTransportTests
     }
 
     [Fact]
-    public void Scan_ControlConnectionDroppedOverTls_ReconnectsAndCompletesTheTraversal()
+    public async Task RegistrationOverImplicitTlsPreservesNestedPaths()
     {
         using var tree = new TempTree();
+        using var server = new LocalFtpServer(tree.Root, Username, Password, tlsMode: RemoteTlsMode.Implicit);
+        var catalog = new LiveSourceRegistrationTests.TestCatalog();
+        var source = new FtpInternetSource([TrustingConnector(server)], catalog);
+        var settings = FtpInternetSource.CreateSettings(Location(server.Port, "/"), Credentials());
+        var folder = new CatalogRecord("ftps", "Protected folder", CatalogRecordKind.Folder)
+        {
+            SourceType = "ftps",
+            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+        };
 
-        // The fixture drops the control connection right after the first listing, so the scan
-        // has to detect the disconnect, reconnect over TLS and finish the traversal (#433).
-        using var server = new LocalFtpServer(
-            tree.Root, Username, Password, dropConnectionAfterListings: 1, tlsMode: RemoteTlsMode.Implicit);
-        var progress = new RecordingProgress();
+        await source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(), CancellationToken.None);
 
-        var scanned = new RemoteCatalogScanner(TrustingConnector(server)).Scan(new RemoteScanOptions(
-            $"ftps://127.0.0.1:{server.Port}/",
-            Username,
-            Password,
-            anonymous: false,
-            mediaName: "Reconnected",
-            targetParentId: null,
-            includeExtendedInfo: true), progress);
-
-        Assert.Equal(5, scanned.Count);
-        Assert.Contains(scanned, document => document.Name == "top.txt");
-        Assert.Contains(scanned, document => document.Name == "child");
-        Assert.Contains(scanned, document => document.Name == "file.txt");
-        Assert.Contains(progress.Messages, message => message.Contains("Transient failure", StringComparison.Ordinal));
+        Assert.Contains(catalog.Writes, write => write.Record.Path == "nested/top.txt");
+        Assert.Contains(catalog.Writes, write => write.Record.Path == "nested/child/file.txt");
+        Assert.Empty(catalog.Deletes);
     }
 }
