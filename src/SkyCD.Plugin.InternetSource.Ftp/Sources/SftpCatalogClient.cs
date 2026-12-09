@@ -29,12 +29,12 @@ public sealed class SftpCatalogConnector : IRemoteCatalogConnector
     {
     }
 
-    internal SftpCatalogConnector(IPluginIconResolver iconResolver, IPluginDataStorage settingsStorage)
+    internal SftpCatalogConnector(IPluginIconResolver iconResolver, IPluginDocumentService settingsStorage)
         : this(new SftpHostKeyService(CreateSettingsStore(settingsStorage), ProbeServer), iconResolver)
     {
     }
 
-    private static SftpHostKeyStorageStore CreateSettingsStore(IPluginDataStorage settingsStorage)
+    private static SftpHostKeyStorageStore CreateSettingsStore(IPluginDocumentService settingsStorage)
     {
         var store = new SftpHostKeyStorageStore(settingsStorage.OpenCollection("sftp-known-hosts"));
         store.MigrateFrom(SftpHostKeyFileStore.Default);
