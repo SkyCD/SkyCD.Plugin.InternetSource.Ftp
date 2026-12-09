@@ -12,7 +12,7 @@ namespace SkyCD.Plugin.InternetSource.Ftp;
 
 public sealed class FtpInternetSource : IRemoteCatalogConnectorProvider, IRemoteConnectionUiCapability
 {
-    public FtpInternetSource(IPluginIconResolver iconResolver, IPluginDocumentService settingsStorage)
+    public FtpInternetSource(IPluginIconResolver iconResolver, IPluginDatabaseService settingsStorage)
     {
         ArgumentNullException.ThrowIfNull(iconResolver);
         ArgumentNullException.ThrowIfNull(settingsStorage);

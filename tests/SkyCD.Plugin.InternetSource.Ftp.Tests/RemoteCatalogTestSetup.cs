@@ -13,7 +13,7 @@ internal static class RemoteCatalogTestSetup
     internal static void Initialize() =>
         RemoteCatalogProviderRegistry.SetEnabledProviders([new FtpInternetSource(Icons, new TestSettingsStorage())]);
 
-    internal sealed class TestSettingsStorage : IPluginDocumentService
+    internal sealed class TestSettingsStorage : IPluginDatabaseService
     {
         private readonly SftpHostKeyStoreTests.InMemoryPluginCollection collection = new();
 
