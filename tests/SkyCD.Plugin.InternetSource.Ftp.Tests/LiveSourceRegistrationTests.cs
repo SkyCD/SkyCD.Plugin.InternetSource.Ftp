@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -46,6 +47,20 @@ public sealed class LiveSourceRegistrationTests
         }, token, CancellationToken.None);
         Assert.Empty(catalog.Writes);
         Assert.Empty(catalog.Deletes);
+
+        var files = Assert.IsAssignableFrom<IRemoteCatalogFileSession>(provider);
+        using var destination = new MemoryStream();
+        await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
+            files.CopyFileToAsync("/source/other/report.txt", destination, CancellationToken.None));
+        Assert.Empty(destination.ToArray());
+
+        await files.CopyFileToAsync(entry.Record.Id, destination, CancellationToken.None);
+        Assert.Equal(new byte[] { 42 }, destination.ToArray());
+
+        await provider.UnregisterAsync(token, CancellationToken.None);
+        await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
+            files.CopyFileToAsync(entry.Record.Id, destination, CancellationToken.None));
+
     }
 
     [Fact]
@@ -72,7 +87,7 @@ public sealed class LiveSourceRegistrationTests
         await provider.RegisterAsync(folder, new TestToken(), CancellationToken.None);
 
         var file = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogRecordKind.File).Record;
-        Assert.Equal("/reports/annual.txt", file.Id);
+        Assert.Equal("/scripted/reports/annual.txt", file.Id);
         Assert.Equal("reports/annual.txt", file.Path);
         Assert.Equal(42, file.Size);
         Assert.Empty(catalog.Deletes);
@@ -127,7 +142,7 @@ public sealed class LiveSourceRegistrationTests
         public IRemoteCatalogSession Connect(RemoteLocation location, RemoteCredentials credentials,
             CancellationToken cancellationToken) => new TestSession(FailListing);
 
-        private sealed class TestSession(bool failListing) : IRemoteCatalogSession
+        private sealed class TestSession(bool failListing) : IRemoteCatalogFileSession
         {
             public IReadOnlyList<RemoteEntry> ListDirectory(string path) => path switch
             {
@@ -136,6 +151,12 @@ public sealed class LiveSourceRegistrationTests
                 "/pub/nested" => [new("report.txt", "/pub/nested/report.txt", "/pub/nested", false, 42, null, null)],
                 _ => throw new InvalidOperationException(path),
             };
+
+            public Task CopyFileToAsync(string path, Stream destination, CancellationToken cancellationToken)
+            {
+                Assert.Equal("/pub/nested/report.txt", path);
+                return destination.WriteAsync(new byte[] { 42 }, cancellationToken).AsTask();
+            }
 
             public void Dispose()
             {

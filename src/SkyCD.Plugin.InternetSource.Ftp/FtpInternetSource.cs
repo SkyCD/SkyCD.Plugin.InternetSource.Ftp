@@ -7,7 +7,7 @@ using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp;
 
-public sealed partial class FtpInternetSource : ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties
+public sealed partial class FtpInternetSource : ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties, IRemoteCatalogFileSession
 {
     public FtpInternetSource(IPluginIconResolver iconResolver, IPluginDatabaseService settingsStorage, ICatalogService? catalog = null)
     {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using System.Linq;
@@ -23,6 +24,7 @@ public sealed partial class FtpInternetSource
     private const string SyncEnabled = "skycd.remote_sync_enabled";
     private const string InitialScanComplete = "skycd.ftp_initial_scan_complete";
     private readonly ICatalogService? catalog;
+    private readonly ConcurrentDictionary<string, RegisteredConnection> registered = new(StringComparer.Ordinal);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
     public IReadOnlyCollection<string> SupportedFolderTypes => Connectors.Select(connector => connector.Scheme).ToArray();
@@ -66,16 +68,17 @@ public sealed partial class FtpInternetSource
         }
 
         string? Setting(string key) => folder.Properties.GetValueOrDefault(key) as string;
-        var scanned = Equals(folder.Properties.GetValueOrDefault(InitialScanComplete), true);
-        if (scanned && !string.Equals(Setting(SyncEnabled), bool.TrueString, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
         if (Setting(ConnectionProperty) is not { } saved ||
             JsonSerializer.Deserialize<ConnectionSettings>(saved) is not { Credentials: not null } connection ||
             connection.Location.Scheme != connector.Scheme)
         {
+            return;
+        }
+
+        var scanned = Equals(folder.Properties.GetValueOrDefault(InitialScanComplete), true);
+        if (scanned && !string.Equals(Setting(SyncEnabled), bool.TrueString, StringComparison.OrdinalIgnoreCase))
+        {
+            registered[folder.Id] = new(token, connector, connection);
             return;
         }
 
@@ -102,6 +105,9 @@ public sealed partial class FtpInternetSource
                 Properties = new Dictionary<string, object?> { [InitialScanComplete] = true }
             }, cancellationToken).ConfigureAwait(false);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        registered[folder.Id] = new(token, connector, connection);
     }
 
     private sealed record ConnectionSettings(RemoteLocation Location, RemoteCredentials Credentials);
@@ -138,7 +144,8 @@ public sealed partial class FtpInternetSource
 
                 var properties = entry.Properties is { } sourceProperties
                     ? new Dictionary<string, object?>(sourceProperties) : new Dictionary<string, object?>();
-                properties[RemoteRecordId] = entry.FullName;
+                var transferPath = "/" + folderId + location.Path.TrimEnd('/') + "/" + path;
+                properties[RemoteRecordId] = transferPath;
                 properties[RemoteSourceFolder] = folderId;
                 properties["RemotePath"] = entry.FullName;
                 properties["RealPath"] = entry.DirectoryPath;
@@ -151,7 +158,7 @@ public sealed partial class FtpInternetSource
                 {
                     properties["FileDateTime"] = modified.ToString("O", CultureInfo.InvariantCulture);
                 }
-                records[entry.FullName] = new CatalogRecord(entry.FullName, entry.Name, CatalogRecordKind.File)
+                records[transferPath] = new CatalogRecord(transferPath, entry.Name, CatalogRecordKind.File)
                 {
                     Path = path,
                     Size = entry.Size,
@@ -163,5 +170,18 @@ public sealed partial class FtpInternetSource
         return records;
     }
 
-    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
+    {
+        foreach (var registration in registered)
+        {
+            if (ReferenceEquals(registration.Value.Token, token))
+            {
+                registered.TryRemove(registration);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private sealed record RegisteredConnection(ICatalogMediaToken Token, IFtpTransport Transport, ConnectionSettings Settings);
 }
