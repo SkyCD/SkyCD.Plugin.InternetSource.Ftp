@@ -62,7 +62,9 @@ public sealed class FtpCatalogIntegrationTests : IDisposable
         var progress = new RecordingProgress();
         var address = $"ftp://{Username}:{UrlPassword}@127.0.0.1:{server.Port}/";
 
-        using var addDialog = new AddToListDialogViewModel(initialSourceMode: AddToListSourceMode.Internet)
+        var transportRegistry = new RemoteCatalogProviderRegistry([RemoteCatalogProviderRegistry.Default.Get("ftp")]);
+        using var addDialog = new AddToListDialogViewModel(initialSourceMode: AddToListSourceMode.Internet,
+            internetProviders: transportRegistry)
         {
             MediaName = "Remote Archive",
         };

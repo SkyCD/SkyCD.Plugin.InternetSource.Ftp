@@ -1,21 +1,19 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.Plugin.InternetSource.Ftp.Views;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Plugin.InternetSource.Ftp;
 
-public sealed class FtpInternetSource : IRemoteCatalogConnectorProvider, IRemoteConnectionUiCapability
+public sealed partial class FtpInternetSource : IRemoteCatalogConnectorProvider, ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties
 {
-    public FtpInternetSource(IPluginIconResolver iconResolver, IPluginDatabaseService settingsStorage)
+    public FtpInternetSource(IPluginIconResolver iconResolver, IPluginDatabaseService settingsStorage, ICatalogService? catalog = null)
     {
         ArgumentNullException.ThrowIfNull(iconResolver);
         ArgumentNullException.ThrowIfNull(settingsStorage);
+        this.catalog = catalog;
         Connectors =
         [
             new FtpCatalogConnector(iconResolver),
@@ -26,20 +24,11 @@ public sealed class FtpInternetSource : IRemoteCatalogConnectorProvider, IRemote
 
     public IReadOnlyList<IRemoteCatalogConnector> Connectors { get; }
 
-    public IReadOnlyCollection<string> Schemes { get; } = ["ftp", "ftps", "sftp"];
-
-
-    public object? CreateConnectionFields(RemoteConnectionUiContext context)
+    internal FtpInternetSource(IReadOnlyList<IRemoteCatalogConnector> connectors, ICatalogService catalog)
     {
-        if (!string.Equals(context.Scheme, "sftp", StringComparison.OrdinalIgnoreCase))
-        {
-            return new FtpConnectionFields { DataContext = context.TlsSettings };
-        }
-
-        return context.Endpoint is not { } endpoint || Connectors.OfType<SftpCatalogConnector>().FirstOrDefault() is not { } sftp
-            ? null
-            : new SftpHostKeyFields { DataContext = new SftpHostKeyFieldsViewModel(endpoint, sftp.HostKeys) };
+        Connectors = connectors;
+        this.catalog = catalog;
     }
 
-    public object? CreateConnectionActions(RemoteConnectionUiContext context) => context.CreateStandardAction();
+    public IReadOnlyCollection<string> Schemes { get; } = ["ftp", "ftps", "sftp"];
 }

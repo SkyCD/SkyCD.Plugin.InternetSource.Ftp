@@ -29,7 +29,7 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.48, 3.0.0-alpha.48]",
         "resolved": "3.0.0-alpha.48",
-        "contentHash": "mngJOaYdXDc4aCo54BiBo239xvdYEFzmPlv0E95qqs97PGAYjHEsoNCuK2pvFWt2VEzwQ2CyvSCI7213pRmuqA=="
+        "contentHash": "JDK64rpVZpV2QSyRSHZFYfG1lhnTqzPst6diMfAnF4G5OF65KiHxwPBPD3x7BQTZeD1FgwNXm3ZCuJUQLo6zsA=="
       },
       "SSH.NET": {
         "type": "Direct",
