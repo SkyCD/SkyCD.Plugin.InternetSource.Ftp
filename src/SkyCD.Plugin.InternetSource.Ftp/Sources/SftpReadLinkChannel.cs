@@ -1,3 +1,4 @@
+using SkyCD.Plugin.InternetSource.Ftp.Exceptions;
 using System;
 using System.Buffers.Binary;
 using System.IO;
@@ -54,13 +55,13 @@ internal sealed class SftpReadLinkChannel : IDisposable
             var openSubsystem = type.GetMethod("SendSubsystemRequest")!.CreateDelegate<Func<string, bool>>(channel);
             if (!openSubsystem("sftp"))
             {
-                throw new SshException("The server refused the SFTP symbolic link channel.");
+                throw new SftpReadLinkChannelRefusedException();
             }
 
             var response = Exchange([0, 0, 0, 5, Init, 0, 0, 0, 3], cancellationToken);
             if (response.Length < 5 || response[0] != Version || ReadUInt32(response, 1) != 3)
             {
-                throw new SshException("The symbolic link channel requires SFTP v3.");
+                throw new SftpReadLinkVersionUnsupportedException();
             }
         }
         catch
@@ -83,7 +84,7 @@ internal sealed class SftpReadLinkChannel : IDisposable
         var response = Exchange(request, cancellationToken);
         if (response.Length < 9 || ReadUInt32(response, 1) != requestId)
         {
-            throw new SshException("Invalid SFTP symbolic link response.");
+            throw new SftpReadLinkInvalidResponseException();
         }
 
         if (response[0] == Status)
@@ -93,13 +94,13 @@ internal sealed class SftpReadLinkChannel : IDisposable
 
         if (response[0] != Name || ReadUInt32(response, 5) != 1 || response.Length < 13)
         {
-            throw new SshException("Invalid SFTP symbolic link target.");
+            throw new SftpReadLinkInvalidTargetException();
         }
 
         var length = ReadUInt32(response, 9);
         if (length == 0 || length > response.Length - 13)
         {
-            throw new SshException("Invalid SFTP symbolic link target length.");
+            throw new SftpReadLinkInvalidTargetLengthException();
         }
 
         return encoding.GetString(response, 13, (int)length);
@@ -153,7 +154,7 @@ internal sealed class SftpReadLinkChannel : IDisposable
             var data = (ArraySegment<byte>)channelData.GetValue(args)!;
             if (received.Length + data.Count > MaxPacketLength + 4)
             {
-                pending.TrySetException(new SshException("The SFTP symbolic link response is too large."));
+                pending.TrySetException(new SftpReadLinkResponseLimitException());
                 return;
             }
 
@@ -167,7 +168,7 @@ internal sealed class SftpReadLinkChannel : IDisposable
             var length = ReadUInt32(buffer, 0);
             if (length == 0 || length > MaxPacketLength || received.Length > length + 4)
             {
-                pending.TrySetException(new SshException("Invalid SFTP symbolic link packet length."));
+                pending.TrySetException(new SftpReadLinkInvalidPacketLengthException());
             }
             else if (received.Length == length + 4)
             {
