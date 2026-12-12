@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -12,6 +11,7 @@ using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.UI.Controls.Inputs;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Views;
 
@@ -19,7 +19,7 @@ internal sealed class RemoteSourceSetupView : UserControl
 {
     private readonly IFtpTransport connector;
     private readonly TextBox host;
-    private readonly TextBox port;
+    private readonly SkyNumericUpDown port;
     private readonly TextBox path;
     private readonly TextBox username;
     private readonly TextBox password;
@@ -39,7 +39,9 @@ internal sealed class RemoteSourceSetupView : UserControl
         var fields = new StackPanel();
         fields.Bind(StackPanel.SpacingProperty, fields.GetResourceObservable("SkySpaceSm"));
         host = AddField(fields, "Host");
-        port = AddField(fields, "Port", connector.DefaultPort.ToString(CultureInfo.InvariantCulture));
+        port = new SkyNumericUpDown { Minimum = 1, Maximum = 65535, Value = connector.DefaultPort, Watermark = "Port" };
+        AutomationProperties.SetName(port, "Port");
+        fields.Children.Add(port);
         path = AddField(fields, "Remote folder", "/");
         anonymous = new CheckBox { Content = "Anonymous", IsChecked = !isSftp, IsVisible = !isSftp };
         fields.Children.Add(anonymous);
@@ -63,14 +65,14 @@ internal sealed class RemoteSourceSetupView : UserControl
         fields.Children.Add(keepUpdated);
         if (!isSftp)
         {
-            var defaultPort = connector.DefaultPort.ToString(CultureInfo.InvariantCulture);
+            var defaultPort = connector.DefaultPort;
             tls.SelectionChanged += (_, _) =>
             {
                 var previousDefault = defaultPort;
-                defaultPort = tls.SelectedIndex == (int)RemoteTlsMode.Implicit ? "990" : "21";
-                if (port.Text == previousDefault)
+                defaultPort = tls.SelectedIndex == (int)RemoteTlsMode.Implicit ? 990 : 21;
+                if (port.Value == previousDefault)
                 {
-                    port.Text = defaultPort;
+                    port.Value = defaultPort;
                 }
             };
         }
@@ -96,7 +98,7 @@ internal sealed class RemoteSourceSetupView : UserControl
         }
 
         host.TextChanged += (_, _) => UpdateEndpoint();
-        port.TextChanged += (_, _) => UpdateEndpoint();
+        port.ValueChanged += (_, _) => UpdateEndpoint();
         UpdateEndpoint();
         Content = fields;
     }
@@ -104,8 +106,7 @@ internal sealed class RemoteSourceSetupView : UserControl
     private void UpdateEndpoint()
     {
         endpoint.Host = host.Text?.Trim() ?? string.Empty;
-        endpoint.Port = int.TryParse(port.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
-            ? value : 0;
+        endpoint.Port = port.Value is >= 1 and <= 65535 ? (int)port.Value.Value : 0;
     }
 
     private static TextBox AddField(Panel fields, string label, string? value = null, bool secret = false)
