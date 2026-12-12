@@ -14,6 +14,7 @@
         <Description>Browse and catalog files on FTP, FTPS and SFTP servers.</Description>
     </PropertyGroup>
     <ItemGroup>
+        <ProjectReference Include="$(SkyCDHostRoot)/src/SkyCD.UI/SkyCD.UI.csproj" PrivateAssets="all" Private="false" />
         <PackageReference Include="SkyCD.SDK" Version="[$(SkyCdSdkVersion)]" PrivateAssets="all"/>
         <PackageReference Include="Avalonia" Version="12.1.6"/>
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2"/>
