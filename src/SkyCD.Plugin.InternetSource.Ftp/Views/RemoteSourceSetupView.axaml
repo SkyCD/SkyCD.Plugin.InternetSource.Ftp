@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:inputs="clr-namespace:SkyCD.UI.Controls.Inputs;assembly=SkyCD.UI"
+             xmlns:inputs="clr-namespace:SkyCD.UI.Controls.Inputs;assembly=SkyCD.UI.Components"
              xmlns:local="using:SkyCD.Plugin.InternetSource.Ftp.Views"
              x:Class="SkyCD.Plugin.InternetSource.Ftp.Views.RemoteSourceSetupView">
     <StackPanel Spacing="{DynamicResource SkySpaceSm}">
