@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:inputs="clr-namespace:SkyCD.UI.Controls.Inputs;assembly=SkyCD.UI"
+             xmlns:local="using:SkyCD.Plugin.InternetSource.Ftp.Views"
+             x:Class="SkyCD.Plugin.InternetSource.Ftp.Views.RemoteSourceSetupView">
+    <StackPanel Spacing="{DynamicResource SkySpaceSm}">
+        <TextBox x:Name="Host" Classes="source-field" PlaceholderText="Host" AutomationProperties.Name="Host" />
+        <inputs:SkyNumericUpDown x:Name="Port" Minimum="1" Maximum="65535" PlaceholderText="Port" AutomationProperties.Name="Port" />
+        <TextBox x:Name="Path" Classes="source-field" PlaceholderText="Remote folder" AutomationProperties.Name="Remote folder" Text="/" />
+        <CheckBox x:Name="Anonymous" Content="Anonymous" />
+        <TextBox x:Name="Username" Classes="source-field" PlaceholderText="Username" AutomationProperties.Name="Username" />
+        <TextBox x:Name="Password" Classes="source-field" PlaceholderText="Password" AutomationProperties.Name="Password" PasswordChar="●" />
+        <CheckBox x:Name="UseKeyFile" Content="Use an SSH private key" />
+        <TextBox x:Name="KeyFile" Classes="source-field" PlaceholderText="Private key file" AutomationProperties.Name="Private key file" />
+        <TextBox x:Name="KeyPassphrase" Classes="source-field" PlaceholderText="Private key passphrase" AutomationProperties.Name="Private key passphrase" PasswordChar="●" />
+        <ComboBox x:Name="Tls" Classes="source-field" AutomationProperties.Name="TLS mode" />
+        <CheckBox x:Name="KeepUpdated" Content="Sync automatically" IsChecked="False" />
+        <local:SftpHostKeyFields x:Name="HostKeyFields" IsVisible="False" />
+    </StackPanel>
+</UserControl>
