@@ -99,5 +99,5 @@ scan.
   [marketplace manifest](https://skycd.github.io/SkyCD.Plugin.InternetSource.Ftp/plugins.json) ·
   [NuGet service index](https://skycd.github.io/SkyCD.Plugin.InternetSource.Ftp/index.json).
 
-This plugin is BSD-2-Clause licensed. The FTP and FTPS transport is built on the FluentFTP
+The FTP and FTPS transport is built on the FluentFTP
 library, and the SFTP transport on SSH.NET.
