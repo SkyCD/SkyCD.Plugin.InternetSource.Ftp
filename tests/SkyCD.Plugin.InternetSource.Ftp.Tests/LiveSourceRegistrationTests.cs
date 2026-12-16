@@ -191,6 +191,8 @@ public sealed class LiveSourceRegistrationTests
         public Task ReplaceDocumentsAsync(IAsyncEnumerable<CatalogRecord> documents,
             CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+        public IQueryable<CatalogRecord> QueryDocuments() => throw new NotSupportedException();
+
         public Task UpsertAsync(ICatalogMediaToken token, CatalogRecord record, CancellationToken cancellationToken = default)
         {
             Writes.Add((token, record));
