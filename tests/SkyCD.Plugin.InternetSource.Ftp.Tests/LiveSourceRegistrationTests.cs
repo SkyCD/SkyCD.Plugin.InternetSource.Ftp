@@ -9,6 +9,7 @@ using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 using SkyCD.SDK.Services;
 using Xunit;
 
@@ -164,8 +165,13 @@ public sealed class LiveSourceRegistrationTests
         }
     }
 
-    internal sealed class TestCatalog : ICatalogService
+    internal sealed class TestCatalog : ICatalogService, ICatalogRepository
     {
+        public string Id => "test";
+        public ICatalogRepository GetCatalogRepository(string? catalogId = null) => this;
+        public ICatalogRepository CreateTemporaryCatalogRepository() => throw new NotSupportedException();
+        public void Dispose() { }
+
         public List<(ICatalogMediaToken Token, CatalogRecord Record)> Writes { get; } = [];
         public List<(ICatalogMediaToken Token, string Id)> Deletes { get; } = [];
         public string? OpenedCatalogPath => null;

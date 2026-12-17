@@ -84,23 +84,24 @@ public sealed partial class FtpInternetSource
 
         var records = await Task.Run(() => ReadRecords(connector, connection.Location, connection.Credentials,
             folder.Id, cancellationToken), cancellationToken).ConfigureAwait(false);
+        using var repository = catalog.GetCatalogRepository();
         foreach (var record in records.Values)
         {
-            await catalog.UpsertAsync(token, record, cancellationToken).ConfigureAwait(false);
+            await repository.UpsertAsync(token, record, cancellationToken).ConfigureAwait(false);
         }
 
-        await foreach (var record in catalog.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
+        await foreach (var record in repository.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
         {
             if (Equals(record.Properties.GetValueOrDefault(RemoteSourceFolder), folder.Id) &&
                 record.Properties.GetValueOrDefault(RemoteRecordId) is string id && !records.ContainsKey(id))
             {
-                await catalog.DeleteAsync(token, id, cancellationToken).ConfigureAwait(false);
+                await repository.DeleteAsync(token, id, cancellationToken).ConfigureAwait(false);
             }
         }
 
         if (!scanned)
         {
-            await catalog.UpsertAsync(token, folder with
+            await repository.UpsertAsync(token, folder with
             {
                 Properties = new Dictionary<string, object?> { [InitialScanComplete] = true }
             }, cancellationToken).ConfigureAwait(false);

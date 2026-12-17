@@ -9,6 +9,7 @@ using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using Xunit;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
 
