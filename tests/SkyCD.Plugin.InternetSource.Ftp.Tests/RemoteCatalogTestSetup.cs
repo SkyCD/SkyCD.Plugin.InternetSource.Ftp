@@ -1,4 +1,5 @@
 using SkyCD.SDK.Services;
+using SkyCD.SDK.Services.Exceptions;
 using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;

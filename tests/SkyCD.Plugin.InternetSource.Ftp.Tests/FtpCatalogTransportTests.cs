@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;

@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 
 namespace SkyCD.Plugin.InternetSource.Ftp;
 
