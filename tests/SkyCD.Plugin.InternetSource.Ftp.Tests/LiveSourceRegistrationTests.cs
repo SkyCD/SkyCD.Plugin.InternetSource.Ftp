@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Sources;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -44,7 +45,7 @@ public sealed class LiveSourceRegistrationTests
         catalog.Deletes.Clear();
         await provider.RegisterAsync(folder with
         {
-            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = folder.SourceConfiguration.Concat(initialScan.Record.SourceConfiguration).ToDictionary() }
+            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Read(folder.Properties).Concat(LiveSourceConfiguration.Read(initialScan.Record.Properties)).ToDictionary() }
         }, token, CancellationToken.None);
         Assert.Empty(catalog.Writes);
         Assert.Empty(catalog.Deletes);

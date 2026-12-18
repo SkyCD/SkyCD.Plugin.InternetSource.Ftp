@@ -71,7 +71,7 @@ public sealed partial class FtpInternetSource
             return;
         }
 
-        var configuration = (FtpSourceConfiguration)LiveSourceConfiguration.Parse(folder, ConfigurationModelType);
+        var configuration = (FtpSourceConfiguration)LiveSourceConfiguration.Parse(folder.Properties, ConfigurationModelType);
         if (configuration.Connection is not { } saved ||
             JsonSerializer.Deserialize<ConnectionSettings>(saved) is not { Credentials: not null } connection ||
             connection.Location.Scheme != connector.Scheme)
@@ -80,7 +80,7 @@ public sealed partial class FtpInternetSource
         }
 
         var scanned = configuration.InitialScanComplete;
-        if (scanned && !LiveSourceRefreshSettings.IsEnabled(folder.SourceConfiguration))
+        if (scanned && !LiveSourceRefreshSettings.IsEnabled(LiveSourceConfiguration.Read(folder.Properties)))
         {
             registered[folder.Id] = new(token, connector, connection);
             return;

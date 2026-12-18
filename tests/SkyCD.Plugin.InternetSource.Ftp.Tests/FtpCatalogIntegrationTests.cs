@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Sources;
 using System.Collections.Generic;
 using System;
 using System.IO;
@@ -40,7 +41,7 @@ public sealed class FtpCatalogIntegrationTests
         Assert.Equal(5, file.Size);
         Assert.DoesNotContain(file.Properties, property => Equals(password, property.Value));
         var state = Assert.Single(firstCatalog.Writes, write => write.Record.Kind == CatalogRecordKind.Folder).Record;
-        var restored = folder with { Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = folder.SourceConfiguration.Concat(state.SourceConfiguration).ToDictionary() } };
+        var restored = folder with { Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Read(folder.Properties).Concat(LiveSourceConfiguration.Read(state.Properties)).ToDictionary() } };
         server.Dispose();
 
         var reopenedCatalog = new LiveSourceRegistrationTests.TestCatalog();
