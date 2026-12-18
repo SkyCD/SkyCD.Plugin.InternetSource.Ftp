@@ -1,3 +1,5 @@
+using SkyCD.SDK.Properties;
+using SkyCD.Plugin.InternetSource.Ftp.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
@@ -27,6 +29,8 @@ public sealed partial class FtpInternetSource
     private readonly ConcurrentDictionary<string, RegisteredConnection> registered = new(StringComparer.Ordinal);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
+    public System.Type ConfigurationModelType => typeof(FtpSourceConfiguration);
+
     public IReadOnlyCollection<string> SupportedFolderTypes => Connectors.Select(connector => connector.Scheme).ToArray();
     public string[] SecretPropertiesNames => [ConnectionProperty];
 
@@ -67,16 +71,16 @@ public sealed partial class FtpInternetSource
             return;
         }
 
-        string? Setting(string key) => folder.Properties.GetValueOrDefault(key) as string;
-        if (Setting(ConnectionProperty) is not { } saved ||
+        var configuration = (FtpSourceConfiguration)LiveSourceConfiguration.Parse(folder, ConfigurationModelType);
+        if (configuration.Connection is not { } saved ||
             JsonSerializer.Deserialize<ConnectionSettings>(saved) is not { Credentials: not null } connection ||
             connection.Location.Scheme != connector.Scheme)
         {
             return;
         }
 
-        var scanned = Equals(folder.Properties.GetValueOrDefault(InitialScanComplete), true);
-        if (scanned && !string.Equals(Setting(SyncEnabled), bool.TrueString, StringComparison.OrdinalIgnoreCase))
+        var scanned = configuration.InitialScanComplete;
+        if (scanned && !LiveSourceRefreshSettings.IsEnabled(folder.SourceConfiguration))
         {
             registered[folder.Id] = new(token, connector, connection);
             return;
@@ -103,7 +107,10 @@ public sealed partial class FtpInternetSource
         {
             await repository.UpsertAsync(token, folder with
             {
-                Properties = new Dictionary<string, object?> { [InitialScanComplete] = true }
+                Properties = new Dictionary<string, object?>
+                {
+                    [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?> { [InitialScanComplete] = true }
+                }
             }, cancellationToken).ConfigureAwait(false);
         }
 

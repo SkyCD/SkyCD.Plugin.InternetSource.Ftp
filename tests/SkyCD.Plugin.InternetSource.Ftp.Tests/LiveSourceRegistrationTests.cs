@@ -27,7 +27,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogRecord("source", "Feed", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value) }
         };
         var token = new TestToken();
 
@@ -44,7 +44,7 @@ public sealed class LiveSourceRegistrationTests
         catalog.Deletes.Clear();
         await provider.RegisterAsync(folder with
         {
-            Properties = folder.Properties.Concat(initialScan.Record.Properties).ToDictionary()
+            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = folder.SourceConfiguration.Concat(initialScan.Record.SourceConfiguration).ToDictionary() }
         }, token, CancellationToken.None);
         Assert.Empty(catalog.Writes);
         Assert.Empty(catalog.Deletes);
@@ -82,7 +82,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogRecord("scripted", "Reports", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value) }
         };
 
         await provider.RegisterAsync(folder, new TestToken(), CancellationToken.None);
@@ -105,7 +105,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogRecord("source", "Feed", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value) }
         };
 
         await Assert.ThrowsAsync<RemoteConnectionException>(
