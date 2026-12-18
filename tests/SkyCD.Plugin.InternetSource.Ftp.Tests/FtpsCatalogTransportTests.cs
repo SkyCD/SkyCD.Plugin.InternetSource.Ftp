@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Linq;
@@ -253,7 +254,7 @@ public sealed class FtpsCatalogTransportTests
         var folder = new CatalogRecord("ftps", "Protected folder", CatalogRecordKind.Folder)
         {
             SourceType = "ftps",
-            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
 
         await source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(), CancellationToken.None);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using System.Threading;
@@ -223,7 +224,7 @@ public sealed class FtpCatalogTransportTests
         var folder = new CatalogRecord("transport", "Remote", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value)
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
         var source = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], catalog);
         return source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(), cancellationToken);
