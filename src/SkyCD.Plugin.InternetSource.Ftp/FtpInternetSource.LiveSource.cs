@@ -70,7 +70,8 @@ public sealed partial class FtpInternetSource
             return;
         }
 
-        if (folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) is not FtpSourceConfiguration configuration ||
+        var configuration = folder.Properties.GetValue<FtpSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
+        if (configuration is null ||
             configuration.Connection is not { } saved ||
             JsonSerializer.Deserialize<ConnectionSettings>(saved) is not { Credentials: not null } connection ||
             connection.Location.Scheme != connector.Scheme)
