@@ -20,10 +20,10 @@ namespace SkyCD.Plugin.InternetSource.Ftp;
 
 public sealed partial class FtpInternetSource
 {
-    private const string ConnectionProperty = "skycd.remote_connection";
+    private static readonly string ConnectionProperty = JsonNamingPolicy.CamelCase.ConvertName(nameof(FtpSourceConfiguration.Connection));
     private const string RemoteRecordId = "skycd.ftp_record_id";
     private const string RemoteSourceFolder = "skycd.ftp_source_folder";
-    private const string InitialScanComplete = "skycd.ftp_initial_scan_complete";
+    private static readonly string InitialScanComplete = JsonNamingPolicy.CamelCase.ConvertName(nameof(FtpSourceConfiguration.InitialScanComplete));
     private readonly ICatalogService? catalog;
     private readonly ConcurrentDictionary<string, RegisteredConnection> registered = new(StringComparer.Ordinal);
 
@@ -31,7 +31,7 @@ public sealed partial class FtpInternetSource
     public System.Type ConfigurationModelType => typeof(FtpSourceConfiguration);
 
     public IReadOnlyCollection<string> SupportedFolderTypes => Connectors.Select(connector => connector.Scheme).ToArray();
-    public string[] SecretPropertiesNames => [ConnectionProperty];
+    public string[] SecretPropertiesNames => [$"{KnownPropertyKeys.LiveSourceConfiguration}.{ConnectionProperty}"];
 
     public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
         string? catalogParentId, CancellationToken cancellationToken = default)
