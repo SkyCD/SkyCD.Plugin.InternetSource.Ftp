@@ -20,7 +20,6 @@ namespace SkyCD.Plugin.InternetSource.Ftp;
 
 public sealed partial class FtpInternetSource
 {
-    private static readonly string ConnectionProperty = JsonNamingPolicy.CamelCase.ConvertName(nameof(FtpSourceConfiguration.Connection));
     private const string RemoteRecordId = "skycd.ftp_record_id";
     private const string RemoteSourceFolder = "skycd.ftp_source_folder";
     private static readonly string InitialScanComplete = JsonNamingPolicy.CamelCase.ConvertName(nameof(FtpSourceConfiguration.InitialScanComplete));
@@ -31,7 +30,13 @@ public sealed partial class FtpInternetSource
     public System.Type ConfigurationModelType => typeof(FtpSourceConfiguration);
 
     public IReadOnlyCollection<string> SupportedFolderTypes => Connectors.Select(connector => connector.Scheme).ToArray();
-    public string[] SecretPropertiesNames => [$"{KnownPropertyKeys.LiveSourceConfiguration}.{ConnectionProperty}"];
+    public string[] SecretPropertiesNames =>
+    [
+        $"{KnownPropertyKeys.LiveSourceConfiguration}.username",
+        $"{KnownPropertyKeys.LiveSourceConfiguration}.password",
+        $"{KnownPropertyKeys.LiveSourceConfiguration}.keyFilePath",
+        $"{KnownPropertyKeys.LiveSourceConfiguration}.keyFilePassphrase",
+    ];
 
     public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
         string? catalogParentId, CancellationToken cancellationToken = default)
@@ -49,16 +54,19 @@ public sealed partial class FtpInternetSource
     internal static IReadOnlyDictionary<string, string?> CreateSettings(RemoteLocation location, RemoteCredentials credentials,
         bool syncEnabled = false)
     {
-        var savedCredentials = credentials.Anonymous
-            ? new RemoteCredentials(null, null, anonymous: true)
-            : new RemoteCredentials(credentials.Username,
-                credentials.AuthMethod == RemoteAuthMethod.Password ? credentials.Password : null, anonymous: false,
-                credentials.AuthMethod,
-                credentials.AuthMethod == RemoteAuthMethod.PrivateKey ? credentials.KeyFilePath : null,
-                credentials.AuthMethod == RemoteAuthMethod.PrivateKey ? credentials.KeyFilePassphrase : null);
         return new Dictionary<string, string?>
         {
-            [ConnectionProperty] = JsonSerializer.Serialize(new ConnectionSettings(location, savedCredentials)),
+            ["connectionType"] = location.Scheme,
+            ["host"] = location.Host,
+            ["port"] = location.Port.ToString(CultureInfo.InvariantCulture),
+            ["path"] = location.Path,
+            ["username"] = credentials.Anonymous ? null : credentials.Username,
+            ["password"] = credentials.Anonymous || credentials.AuthMethod != RemoteAuthMethod.Password ? null : credentials.Password,
+            ["anonymous"] = credentials.Anonymous.ToString(),
+            ["tlsMode"] = location.TlsMode.ToString(),
+            ["authMethod"] = credentials.Anonymous ? nameof(RemoteAuthMethod.Password) : credentials.AuthMethod.ToString(),
+            ["keyFilePath"] = !credentials.Anonymous && credentials.AuthMethod == RemoteAuthMethod.PrivateKey ? credentials.KeyFilePath : null,
+            ["keyFilePassphrase"] = !credentials.Anonymous && credentials.AuthMethod == RemoteAuthMethod.PrivateKey ? credentials.KeyFilePassphrase : null,
             ["isEnabled"] = syncEnabled.ToString(),
         };
     }
@@ -72,12 +80,18 @@ public sealed partial class FtpInternetSource
 
         var configuration = folder.Properties.GetValue<FtpSourceConfiguration>(KnownPropertyKeys.LiveSourceConfiguration);
         if (configuration is null ||
-            configuration.Connection is not { } saved ||
-            JsonSerializer.Deserialize<ConnectionSettings>(saved) is not { Credentials: not null } connection ||
-            connection.Location.Scheme != connector.Scheme)
+            configuration.ConnectionType != connector.Scheme ||
+            configuration.Host is not { } host || Uri.CheckHostName(host) == UriHostNameType.Unknown ||
+            configuration.Port is < 1 or > 65535 || configuration.Path is not { } path)
         {
             return;
         }
+
+        var location = new RemoteLocation(connector.Scheme, host, configuration.Port, connector.NormalizePath(path),
+            new UriBuilder(connector.Scheme, host, configuration.Port).Uri.AbsoluteUri, configuration.TlsMode);
+        var credentials = new RemoteCredentials(configuration.Username, configuration.Password, configuration.Anonymous,
+            configuration.AuthMethod, configuration.KeyFilePath, configuration.KeyFilePassphrase);
+        var connection = new ConnectionSettings(location, credentials);
 
         var scanned = configuration.InitialScanComplete;
         if (scanned && !configuration.IsEnabled)

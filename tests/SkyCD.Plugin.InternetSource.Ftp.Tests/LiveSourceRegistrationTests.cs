@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using SkyCD.Plugin.InternetSource.Ftp.Configuration;
 using SkyCD.SDK.Capabilities.Sources;
 using System;
@@ -19,6 +21,30 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
 
 public sealed class LiveSourceRegistrationTests
 {
+    [Fact]
+    public void SetupPreservesPrivateKeyConnectionFieldsAndMarksCredentialsSecret()
+    {
+        var location = new RemoteLocation("sftp", "example.com", 2222, "/files", "sftp://example.com:2222/files");
+        var settings = FtpInternetSource.CreateSettings(location,
+            new RemoteCredentials("alice", "unused", false, RemoteAuthMethod.PrivateKey, "/keys/id", "passphrase"), true);
+        var properties = CreateConfigurationProperties(settings);
+        var configuration = Assert.IsType<FtpSourceConfiguration>(properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
+        Assert.Equal("sftp", configuration.ConnectionType);
+        Assert.Equal("example.com", configuration.Host);
+        Assert.Equal(2222, configuration.Port);
+        Assert.Equal("/files", configuration.Path);
+        Assert.Equal("alice", configuration.Username);
+        Assert.Null(configuration.Password);
+        Assert.Equal(RemoteAuthMethod.PrivateKey, configuration.AuthMethod);
+        Assert.Equal("/keys/id", configuration.KeyFilePath);
+        Assert.Equal("passphrase", configuration.KeyFilePassphrase);
+        Assert.True(configuration.IsEnabled);
+        var source = new FtpInternetSource([new TestConnector()], new TestCatalog());
+        Assert.Contains("skycd.live_source_configuration.username", source.SecretPropertiesNames);
+        Assert.Contains("skycd.live_source_configuration.password", source.SecretPropertiesNames);
+        Assert.Contains("skycd.live_source_configuration.keyFilePassphrase", source.SecretPropertiesNames);
+    }
+
     [Fact]
     public async Task RegistrationImportsRemoteTreeAndRemovesOnlyMissingEntriesFromItsFolder()
     {
@@ -135,7 +161,17 @@ public sealed class LiveSourceRegistrationTests
         {
             [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new FtpSourceConfiguration
             {
-                Connection = settings.GetValueOrDefault("connection"),
+                ConnectionType = settings["connectionType"],
+                Host = settings["host"],
+                Port = int.Parse(settings["port"]!, CultureInfo.InvariantCulture),
+                Path = settings["path"],
+                Username = settings["username"],
+                Password = settings["password"],
+                Anonymous = bool.Parse(settings["anonymous"]!),
+                TlsMode = Enum.Parse<RemoteTlsMode>(settings["tlsMode"]!),
+                AuthMethod = Enum.Parse<RemoteAuthMethod>(settings["authMethod"]!),
+                KeyFilePath = settings["keyFilePath"],
+                KeyFilePassphrase = settings["keyFilePassphrase"],
                 IsEnabled = bool.Parse(settings["isEnabled"]!)
             }
         };
@@ -144,14 +180,11 @@ public sealed class LiveSourceRegistrationTests
     {
         var configuration = Assert.IsType<FtpSourceConfiguration>(folder.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
         var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(patch.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
+        var json = JsonSerializer.SerializeToNode(configuration, JsonSerializerOptions.Web)!.AsObject();
+        json["initialScanComplete"] = Assert.IsType<bool>(fields["initialScanComplete"]);
         return new Dictionary<string, object?>
         {
-            [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new FtpSourceConfiguration
-            {
-                Connection = configuration.Connection,
-                IsEnabled = configuration.IsEnabled,
-                InitialScanComplete = Assert.IsType<bool>(fields["initialScanComplete"])
-            }
+            [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = json.Deserialize<FtpSourceConfiguration>(JsonSerializerOptions.Web)
         };
     }
 
