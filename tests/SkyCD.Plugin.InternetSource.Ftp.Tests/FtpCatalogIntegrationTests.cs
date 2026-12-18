@@ -29,7 +29,7 @@ public sealed class FtpCatalogIntegrationTests
         var folder = new CatalogRecord("source", "Remote folder", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value) }
+            Properties = LiveSourceRegistrationTests.CreateConfigurationProperties(settings)
         };
         var firstCatalog = new LiveSourceRegistrationTests.TestCatalog();
         var source = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], firstCatalog);
@@ -41,7 +41,7 @@ public sealed class FtpCatalogIntegrationTests
         Assert.Equal(5, file.Size);
         Assert.DoesNotContain(file.Properties, property => Equals(password, property.Value));
         var state = Assert.Single(firstCatalog.Writes, write => write.Record.Kind == CatalogRecordKind.Folder).Record;
-        var restored = folder with { Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Read(folder.Properties).Concat(LiveSourceConfiguration.Read(state.Properties)).ToDictionary() } };
+        var restored = folder with { Properties = LiveSourceRegistrationTests.ApplyConfigurationPatch(folder, state) };
         server.Dispose();
 
         var reopenedCatalog = new LiveSourceRegistrationTests.TestCatalog();

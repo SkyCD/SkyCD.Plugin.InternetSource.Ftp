@@ -1,3 +1,4 @@
+using SkyCD.Plugin.InternetSource.Ftp.Configuration;
 using SkyCD.SDK.Capabilities.Sources;
 using System;
 using System.Collections.Generic;
@@ -28,7 +29,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogRecord("source", "Feed", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value) }
+            Properties = LiveSourceRegistrationTests.CreateConfigurationProperties(settings)
         };
         var token = new TestToken();
 
@@ -45,7 +46,7 @@ public sealed class LiveSourceRegistrationTests
         catalog.Deletes.Clear();
         await provider.RegisterAsync(folder with
         {
-            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Read(folder.Properties).Concat(LiveSourceConfiguration.Read(initialScan.Record.Properties)).ToDictionary() }
+            Properties = LiveSourceRegistrationTests.ApplyConfigurationPatch(folder, initialScan.Record)
         }, token, CancellationToken.None);
         Assert.Empty(catalog.Writes);
         Assert.Empty(catalog.Deletes);
@@ -83,7 +84,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogRecord("scripted", "Reports", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value) }
+            Properties = LiveSourceRegistrationTests.CreateConfigurationProperties(settings)
         };
 
         await provider.RegisterAsync(folder, new TestToken(), CancellationToken.None);
@@ -106,7 +107,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogRecord("source", "Feed", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value) }
+            Properties = LiveSourceRegistrationTests.CreateConfigurationProperties(settings)
         };
 
         await Assert.ThrowsAsync<RemoteConnectionException>(
@@ -127,6 +128,26 @@ public sealed class LiveSourceRegistrationTests
         var result = await page.AcceptAsync();
         Assert.False(result.Success);
         Assert.Contains("SSH host key", result.Error);
+    }
+
+    internal static IReadOnlyDictionary<string, object?> CreateConfigurationProperties(IReadOnlyDictionary<string, string?> settings) =>
+        new Dictionary<string, object?>
+        {
+            [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Parse(settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value), typeof(FtpSourceConfiguration))
+        };
+
+    internal static IReadOnlyDictionary<string, object?> ApplyConfigurationPatch(CatalogRecord folder, CatalogRecord patch)
+    {
+        var configuration = new Dictionary<string, object?>(LiveSourceConfiguration.Read(folder.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]));
+        foreach (var (name, value) in LiveSourceConfiguration.Read(patch.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]))
+        {
+            configuration[name] = value;
+        }
+
+        return new Dictionary<string, object?>
+        {
+            [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Parse(configuration, typeof(FtpSourceConfiguration))
+        };
     }
 
     internal sealed class TestToken : ICatalogMediaToken;

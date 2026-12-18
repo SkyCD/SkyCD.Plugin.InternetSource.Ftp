@@ -81,7 +81,7 @@ public sealed class SftpCatalogTransportTests
         var folder = new CatalogRecord("sftp", "Secure folder", CatalogRecordKind.Folder)
         {
             SourceType = "sftp",
-            Properties = new Dictionary<string, object?> { [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value) }
+            Properties = LiveSourceRegistrationTests.CreateConfigurationProperties(settings)
         };
         var token = new LiveSourceRegistrationTests.TestToken();
 

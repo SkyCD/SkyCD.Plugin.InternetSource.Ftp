@@ -23,7 +23,6 @@ public sealed partial class FtpInternetSource
     private const string ConnectionProperty = "skycd.remote_connection";
     private const string RemoteRecordId = "skycd.ftp_record_id";
     private const string RemoteSourceFolder = "skycd.ftp_source_folder";
-    private const string SyncEnabled = "skycd.remote_sync_enabled";
     private const string InitialScanComplete = "skycd.ftp_initial_scan_complete";
     private readonly ICatalogService? catalog;
     private readonly ConcurrentDictionary<string, RegisteredConnection> registered = new(StringComparer.Ordinal);
@@ -60,7 +59,7 @@ public sealed partial class FtpInternetSource
         return new Dictionary<string, string?>
         {
             [ConnectionProperty] = JsonSerializer.Serialize(new ConnectionSettings(location, savedCredentials)),
-            [SyncEnabled] = syncEnabled.ToString(),
+            [LiveSourceConfiguration.IsEnabledProperty] = syncEnabled.ToString(),
         };
     }
 
@@ -71,8 +70,8 @@ public sealed partial class FtpInternetSource
             return;
         }
 
-        var configuration = (FtpSourceConfiguration)LiveSourceConfiguration.Parse(folder.Properties, ConfigurationModelType);
-        if (configuration.Connection is not { } saved ||
+        if (folder.Properties.GetValueOrDefault(KnownPropertyKeys.LiveSourceConfiguration) is not FtpSourceConfiguration configuration ||
+            configuration.Connection is not { } saved ||
             JsonSerializer.Deserialize<ConnectionSettings>(saved) is not { Credentials: not null } connection ||
             connection.Location.Scheme != connector.Scheme)
         {
@@ -80,7 +79,7 @@ public sealed partial class FtpInternetSource
         }
 
         var scanned = configuration.InitialScanComplete;
-        if (scanned && !LiveSourceRefreshSettings.IsEnabled(LiveSourceConfiguration.Read(folder.Properties)))
+        if (scanned && !configuration.IsEnabled)
         {
             registered[folder.Id] = new(token, connector, connection);
             return;
