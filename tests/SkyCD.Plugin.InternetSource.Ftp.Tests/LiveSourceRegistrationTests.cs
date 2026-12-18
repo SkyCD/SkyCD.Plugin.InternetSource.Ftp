@@ -133,20 +133,25 @@ public sealed class LiveSourceRegistrationTests
     internal static IReadOnlyDictionary<string, object?> CreateConfigurationProperties(IReadOnlyDictionary<string, string?> settings) =>
         new Dictionary<string, object?>
         {
-            [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Parse(settings.ToDictionary(setting => setting.Key, setting => (object?)setting.Value), typeof(FtpSourceConfiguration))
+            [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new FtpSourceConfiguration
+            {
+                Connection = settings.GetValueOrDefault("connection"),
+                IsEnabled = bool.Parse(settings["isEnabled"]!)
+            }
         };
 
     internal static IReadOnlyDictionary<string, object?> ApplyConfigurationPatch(CatalogRecord folder, CatalogRecord patch)
     {
-        var configuration = new Dictionary<string, object?>(LiveSourceConfiguration.Read(folder.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]));
-        foreach (var (name, value) in LiveSourceConfiguration.Read(patch.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]))
-        {
-            configuration[name] = value;
-        }
-
+        var configuration = Assert.IsType<FtpSourceConfiguration>(folder.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
+        var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(patch.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
         return new Dictionary<string, object?>
         {
-            [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = LiveSourceConfiguration.Parse(configuration, typeof(FtpSourceConfiguration))
+            [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new FtpSourceConfiguration
+            {
+                Connection = configuration.Connection,
+                IsEnabled = configuration.IsEnabled,
+                InitialScanComplete = Assert.IsType<bool>(fields["initialScanComplete"])
+            }
         };
     }
 

@@ -59,7 +59,7 @@ public sealed partial class FtpInternetSource
         return new Dictionary<string, string?>
         {
             [ConnectionProperty] = JsonSerializer.Serialize(new ConnectionSettings(location, savedCredentials)),
-            [LiveSourceConfiguration.IsEnabledProperty] = syncEnabled.ToString(),
+            ["isEnabled"] = syncEnabled.ToString(),
         };
     }
 
