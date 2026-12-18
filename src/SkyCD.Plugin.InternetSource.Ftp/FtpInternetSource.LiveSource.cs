@@ -107,7 +107,7 @@ public sealed partial class FtpInternetSource
         {
             await repository.UpsertAsync(token, folder with
             {
-                Properties = new Dictionary<string, object?>
+                Properties = new SkyCD.SDK.Properties.PropertiesCollection
                 {
                     [KnownPropertyKeys.LiveSourceConfiguration] = new Dictionary<string, object?> { [InitialScanComplete] = true }
                 }
@@ -170,7 +170,7 @@ public sealed partial class FtpInternetSource
                 {
                     Path = path,
                     Size = entry.Size,
-                    Properties = properties,
+                    Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties),
                 };
             }
         }

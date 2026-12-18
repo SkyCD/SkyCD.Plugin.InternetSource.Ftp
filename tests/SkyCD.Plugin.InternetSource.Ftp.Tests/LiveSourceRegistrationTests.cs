@@ -29,7 +29,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogRecord("source", "Feed", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = LiveSourceRegistrationTests.CreateConfigurationProperties(settings)
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
         var token = new TestToken();
 
@@ -46,7 +46,7 @@ public sealed class LiveSourceRegistrationTests
         catalog.Deletes.Clear();
         await provider.RegisterAsync(folder with
         {
-            Properties = LiveSourceRegistrationTests.ApplyConfigurationPatch(folder, initialScan.Record)
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.ApplyConfigurationPatch(folder, initialScan.Record))
         }, token, CancellationToken.None);
         Assert.Empty(catalog.Writes);
         Assert.Empty(catalog.Deletes);
@@ -84,7 +84,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogRecord("scripted", "Reports", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = LiveSourceRegistrationTests.CreateConfigurationProperties(settings)
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
 
         await provider.RegisterAsync(folder, new TestToken(), CancellationToken.None);
@@ -107,7 +107,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogRecord("source", "Feed", CatalogRecordKind.Folder)
         {
             SourceType = "ftp",
-            Properties = LiveSourceRegistrationTests.CreateConfigurationProperties(settings)
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
 
         await Assert.ThrowsAsync<RemoteConnectionException>(
@@ -212,7 +212,7 @@ public sealed class LiveSourceRegistrationTests
                 cancellationToken.ThrowIfCancellationRequested();
                 yield return new CatalogRecord(owner + "-old", "old.txt", CatalogRecordKind.File)
                 {
-                    Properties = new Dictionary<string, object?>
+                    Properties = new SkyCD.SDK.Properties.PropertiesCollection
                     {
                         ["skycd.ftp_source_folder"] = owner,
                         ["skycd.ftp_record_id"] = "/pub/old.txt"

@@ -146,7 +146,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
         var folder = new CatalogRecord("sftp-test", "SFTP", CatalogRecordKind.Folder)
         {
             SourceType = "sftp",
-            Properties = LiveSourceRegistrationTests.CreateConfigurationProperties(settings)
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
         await source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(), CancellationToken.None);
         return catalog;
