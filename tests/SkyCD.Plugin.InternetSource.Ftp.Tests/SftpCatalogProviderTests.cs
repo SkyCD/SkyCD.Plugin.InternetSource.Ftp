@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -143,7 +144,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
         var source = new FtpInternetSource([connector], catalog);
         var location = new RemoteLocation("sftp", "example.com", 22, "/", "sftp://example.com/");
         var settings = FtpInternetSource.CreateSettings(location, new RemoteCredentials("alice", "secret", false));
-        var folder = new CatalogRecord("sftp-test", "SFTP", CatalogRecordKind.Folder)
+        var folder = new CatalogItem("sftp-test", "SFTP", CatalogItemKind.Folder)
         {
             SourceType = "sftp",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))

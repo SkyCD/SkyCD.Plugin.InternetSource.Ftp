@@ -1,4 +1,5 @@
 using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System;
 using System.IO;
@@ -26,7 +27,7 @@ public sealed class FtpCatalogIntegrationTests
         var address = $"ftp://127.0.0.1:{server.Port}/";
         var location = new RemoteLocation("ftp", "127.0.0.1", server.Port, "/", address);
         var settings = FtpInternetSource.CreateSettings(location, new RemoteCredentials("reader", password, false));
-        var folder = new CatalogRecord("source", "Remote folder", CatalogRecordKind.Folder)
+        var folder = new CatalogItem("source", "Remote folder", CatalogItemKind.Folder)
         {
             SourceType = "ftp",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
@@ -36,11 +37,11 @@ public sealed class FtpCatalogIntegrationTests
 
         await source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(), CancellationToken.None);
 
-        var file = Assert.Single(firstCatalog.Writes, write => write.Record.Kind == CatalogRecordKind.File).Record;
+        var file = Assert.Single(firstCatalog.Writes, write => write.Record.Kind == CatalogItemKind.File).Record;
         Assert.Equal("docs/my file.txt", file.Path);
         Assert.Equal(5, file.Size);
         Assert.DoesNotContain(file.Properties, property => Equals(password, property.Value));
-        var state = Assert.Single(firstCatalog.Writes, write => write.Record.Kind == CatalogRecordKind.Folder).Record;
+        var state = Assert.Single(firstCatalog.Writes, write => write.Record.Kind == CatalogItemKind.Folder).Record;
         var restored = folder with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.ApplyConfigurationPatch(folder, state)) };
         server.Dispose();
 

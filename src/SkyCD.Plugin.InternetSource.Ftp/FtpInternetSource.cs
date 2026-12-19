@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Collections;
 using System.Collections.Generic;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.SDK.Capabilities.Sources;
@@ -9,7 +10,7 @@ namespace SkyCD.Plugin.InternetSource.Ftp;
 
 public sealed partial class FtpInternetSource : ILiveSource, SkyCD.SDK.Capabilities.IHasSecretProperties, IRemoteCatalogFileSession
 {
-    public FtpInternetSource(IPluginIconResolver iconResolver, IPluginDatabaseService settingsStorage, ICatalogService? catalog = null)
+    public FtpInternetSource(IPluginIconResolver iconResolver, IPluginDatabaseService settingsStorage, ICatalogCollection? catalog = null)
     {
         ArgumentNullException.ThrowIfNull(iconResolver);
         ArgumentNullException.ThrowIfNull(settingsStorage);
@@ -24,7 +25,7 @@ public sealed partial class FtpInternetSource : ILiveSource, SkyCD.SDK.Capabilit
 
     internal IReadOnlyList<IFtpTransport> Connectors { get; }
 
-    internal FtpInternetSource(IReadOnlyList<IFtpTransport> connectors, ICatalogService catalog)
+    internal FtpInternetSource(IReadOnlyList<IFtpTransport> connectors, ICatalogCollection catalog)
     {
         Connectors = connectors;
         this.catalog = catalog;
