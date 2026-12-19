@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SkyCD.SDK.Models;
 using System;
 using System.Linq;
 using System.Threading;
@@ -48,7 +49,7 @@ public sealed class FtpCatalogTransportTests
 
         await RegisterAsync(catalog, server.Port);
 
-        var files = catalog.Writes.Where(write => write.Record.Kind == CatalogRecordKind.File)
+        var files = catalog.Writes.Where(write => write.Record.Kind == CatalogItemKind.File)
             .Select(write => write.Record).ToArray();
         Assert.Equal(21, files.Sum(file => file.Size));
         Assert.Contains(files, file => file.Path == "top.txt");
@@ -221,7 +222,7 @@ public sealed class FtpCatalogTransportTests
     {
         var settings = FtpInternetSource.CreateSettings(Location(port, path),
             credentials ?? new RemoteCredentials("alice", "secret-pass", false));
-        var folder = new CatalogRecord("transport", "Remote", CatalogRecordKind.Folder)
+        var folder = new CatalogItem("transport", "Remote", CatalogItemKind.Folder)
         {
             SourceType = "ftp",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))

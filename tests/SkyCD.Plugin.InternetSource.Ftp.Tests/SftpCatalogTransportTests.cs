@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SkyCD.SDK.Models;
 using System;
 using System.IO;
 using System.Linq;
@@ -78,7 +79,7 @@ public sealed class SftpCatalogTransportTests
         var catalog = new LiveSourceRegistrationTests.TestCatalog();
         var source = new FtpInternetSource([new SftpCatalogConnector(hostKeys.Service, RemoteCatalogTestSetup.Icons)], catalog);
         var settings = FtpInternetSource.CreateSettings(Location(server.Port), Credentials());
-        var folder = new CatalogRecord("sftp", "Secure folder", CatalogRecordKind.Folder)
+        var folder = new CatalogItem("sftp", "Secure folder", CatalogItemKind.Folder)
         {
             SourceType = "sftp",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
@@ -92,7 +93,7 @@ public sealed class SftpCatalogTransportTests
         hostKeys.Trust(server);
         await source.RegisterAsync(folder, token, CancellationToken.None);
 
-        var file = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogRecordKind.File);
+        var file = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogItemKind.File);
         Assert.Same(token, file.Token);
         Assert.Equal("child/file.txt", file.Record.Path);
         Assert.Equal(42, file.Record.Size);

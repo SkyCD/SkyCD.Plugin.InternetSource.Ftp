@@ -1,4 +1,6 @@
 using SkyCD.SDK.Properties;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
 using SkyCD.Plugin.InternetSource.Ftp.Configuration;
 using System;
 using System.Collections.Generic;
@@ -23,7 +25,7 @@ public sealed partial class FtpInternetSource
     private const string RemoteRecordId = "skycd.ftp_record_id";
     private const string RemoteSourceFolder = "skycd.ftp_source_folder";
     private static readonly string InitialScanComplete = JsonNamingPolicy.CamelCase.ConvertName(nameof(FtpSourceConfiguration.InitialScanComplete));
-    private readonly ICatalogService? catalog;
+    private readonly ICatalogCollection? catalog;
     private readonly ConcurrentDictionary<string, RegisteredConnection> registered = new(StringComparer.Ordinal);
 
     public LiveSourceType Type => LiveSourceType.InternetSource;
@@ -71,7 +73,7 @@ public sealed partial class FtpInternetSource
         };
     }
 
-    public async Task RegisterAsync(CatalogRecord folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+    public async Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken)
     {
         if (catalog is null || Connectors.FirstOrDefault(connector => connector.Scheme == folder.SourceType) is not { } connector)
         {
@@ -102,24 +104,24 @@ public sealed partial class FtpInternetSource
 
         var records = await Task.Run(() => ReadRecords(connector, connection.Location, connection.Credentials,
             folder.Id, cancellationToken), cancellationToken).ConfigureAwait(false);
-        using var repository = catalog.GetCatalogRepository();
+        using var repository = catalog.Active;
         foreach (var record in records.Values)
         {
-            await repository.UpsertAsync(token, record, cancellationToken).ConfigureAwait(false);
+            await repository.Items.UpsertAsync(token, record, cancellationToken).ConfigureAwait(false);
         }
 
-        await foreach (var record in repository.ReadDocumentsAsync(cancellationToken).ConfigureAwait(false))
+        await foreach (var record in repository.Items.GetAll(cancellationToken).ConfigureAwait(false))
         {
             if (Equals(record.Properties.GetValueOrDefault(RemoteSourceFolder), folder.Id) &&
                 record.Properties.GetValueOrDefault(RemoteRecordId) is string id && !records.ContainsKey(id))
             {
-                await repository.DeleteAsync(token, id, cancellationToken).ConfigureAwait(false);
+                await repository.Items.DeleteAsync(token, id, cancellationToken).ConfigureAwait(false);
             }
         }
 
         if (!scanned)
         {
-            await repository.UpsertAsync(token, folder with
+            await repository.Items.UpsertAsync(token, folder with
             {
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection
                 {
@@ -134,10 +136,10 @@ public sealed partial class FtpInternetSource
 
     private sealed record ConnectionSettings(RemoteLocation Location, RemoteCredentials Credentials);
 
-    private static Dictionary<string, CatalogRecord> ReadRecords(IFtpTransport connector, RemoteLocation location,
+    private static Dictionary<string, CatalogItem> ReadRecords(IFtpTransport connector, RemoteLocation location,
         RemoteCredentials credentials, string folderId, CancellationToken cancellationToken)
     {
-        var records = new Dictionary<string, CatalogRecord>(connector.PathComparer);
+        var records = new Dictionary<string, CatalogItem>(connector.PathComparer);
         var pending = new Stack<(string Directory, string Prefix)>();
         var visited = new HashSet<string>(connector.PathComparer) { location.Path };
         pending.Push((location.Path, string.Empty));
@@ -180,7 +182,7 @@ public sealed partial class FtpInternetSource
                 {
                     properties["FileDateTime"] = modified.ToString("O", CultureInfo.InvariantCulture);
                 }
-                records[transferPath] = new CatalogRecord(transferPath, entry.Name, CatalogRecordKind.File)
+                records[transferPath] = new CatalogItem(transferPath, entry.Name, CatalogItemKind.File)
                 {
                     Path = path,
                     Size = entry.Size,

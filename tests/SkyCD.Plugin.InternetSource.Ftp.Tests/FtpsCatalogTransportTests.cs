@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SkyCD.SDK.Models;
 using System;
 using System.IO;
 using System.Linq;
@@ -251,7 +252,7 @@ public sealed class FtpsCatalogTransportTests
         var catalog = new LiveSourceRegistrationTests.TestCatalog();
         var source = new FtpInternetSource([TrustingConnector(server)], catalog);
         var settings = FtpInternetSource.CreateSettings(Location(server.Port, "/"), Credentials());
-        var folder = new CatalogRecord("ftps", "Protected folder", CatalogRecordKind.Folder)
+        var folder = new CatalogItem("ftps", "Protected folder", CatalogItemKind.Folder)
         {
             SourceType = "ftps",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
