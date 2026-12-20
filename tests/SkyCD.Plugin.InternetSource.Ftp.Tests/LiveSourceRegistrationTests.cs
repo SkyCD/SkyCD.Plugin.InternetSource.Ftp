@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System.Globalization;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Models;
@@ -83,12 +84,12 @@ public sealed class LiveSourceRegistrationTests
             files.CopyFileToAsync("/source/other/report.txt", destination, CancellationToken.None));
         Assert.Empty(destination.ToArray());
 
-        await files.CopyFileToAsync(entry.SourceRecordId!, destination, CancellationToken.None);
+        await files.CopyFileToAsync(entry.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId)!, destination, CancellationToken.None);
         Assert.Equal(new byte[] { 42 }, destination.ToArray());
 
         await provider.UnregisterAsync(folder.Id, CancellationToken.None);
         await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
-            files.CopyFileToAsync(entry.SourceRecordId!, destination, CancellationToken.None));
+            files.CopyFileToAsync(entry.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId)!, destination, CancellationToken.None));
 
     }
 
@@ -116,7 +117,7 @@ public sealed class LiveSourceRegistrationTests
         await provider.RegisterAsync(folder, CancellationToken.None);
 
         var file = Assert.Single(catalog.Writes, write => write.Kind == CatalogItemKind.File);
-        Assert.Equal("/scripted/reports/annual.txt", file.SourceRecordId);
+        Assert.Equal("/scripted/reports/annual.txt", file.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId));
         Assert.Equal("reports/annual.txt", file.Path);
         Assert.Equal(42, file.Size);
         Assert.Empty(catalog.Deletes);
@@ -229,6 +230,7 @@ public sealed class LiveSourceRegistrationTests
         public ICatalog Active => this;
         public ICatalog CreateTemporary() => throw new NotSupportedException();
         public ICatalogItemsCollection Items => this;
+        public ICatalogActionLogCollection ActionLog { get; } = new CatalogActionLogSnapshot([]);
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }

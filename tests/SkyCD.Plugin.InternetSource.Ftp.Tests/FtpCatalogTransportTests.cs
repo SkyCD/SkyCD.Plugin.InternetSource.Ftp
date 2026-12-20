@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System.Collections.Generic;
 using SkyCD.SDK.Models;
 using System;
@@ -57,7 +58,7 @@ public sealed class FtpCatalogTransportTests
         var readme = Assert.Single(files, file => file.Name == "readme.txt");
         Assert.Equal(11, readme.Size);
         Assert.Equal("docs/readme.txt", readme.Path);
-        Assert.Equal("/transport/docs/readme.txt", readme.SourceRecordId);
+        Assert.Equal("/transport/docs/readme.txt", readme.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId));
         Assert.Equal("/docs", readme.Properties["RealPath"]);
         Assert.Equal("rw-r--r--", readme.Properties["Permission"]);
         Assert.Equal(Stamp.ToString("O"), readme.Properties["FileDateTime"]);
