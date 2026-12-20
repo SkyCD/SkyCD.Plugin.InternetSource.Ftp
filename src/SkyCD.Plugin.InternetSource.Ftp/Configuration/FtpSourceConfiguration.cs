@@ -3,7 +3,7 @@ using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Configuration;
 
-internal sealed class FtpSourceConfiguration : ILiveSourceConfigurationModel
+internal sealed record FtpSourceConfiguration : ILiveSourceConfigurationModel
 {
     public bool IsEnabled { get; init; } = true;
 

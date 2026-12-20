@@ -149,13 +149,12 @@ public sealed class LiveSourceRegistrationTests
     public async Task SftpSetupRequiresExplicitTrustBeforeOpeningTheServer()
     {
         var provider = new FtpInternetSource(RemoteCatalogTestSetup.Icons, new RemoteCatalogTestSetup.TestSettingsStorage());
-        using var page = Assert.IsType<PluginConfigurationPage>(await provider.GetFormFieldsForCreateAsync("sftp", null, null));
+        using var page = Assert.IsAssignableFrom<ILiveSourceConfigurationArea>(await provider.CreateConfigurationAreaAsync("sftp", null, null, null));
         var view = Assert.IsAssignableFrom<UserControl>(page.Content);
         var form = Assert.IsType<StackPanel>(view.Content);
         form.Children.OfType<TextBox>().First().Text = "example.com";
-        var result = await page.AcceptAsync();
-        Assert.False(result.Success);
-        Assert.Contains("SSH host key", result.Error);
+        Assert.False(await page.ValidateAsync());
+        Assert.Contains(DataValidationErrors.GetErrors(form.Children.OfType<TextBox>().First())!, error => error.ToString()!.Contains("SSH host key"));
     }
 
     internal static IReadOnlyDictionary<string, object?> CreateConfigurationProperties(IReadOnlyDictionary<string, string?> settings) =>
@@ -235,7 +234,9 @@ public sealed class LiveSourceRegistrationTests
         public ICatalogItemsCollection Items => this;
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        ICatalog? ICatalogQueryableCollection<ICatalog>.FindById(string id) => id == Id ? this : null;
+        event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
+        event EventHandler<CatalogItem>? IQueryableCollection<CatalogItem, string>.Changed { add { } remove { } }
+        ICatalog? IQueryableCollection<ICatalog, string>.FindById(string id) => id == Id ? this : null;
         Type IQueryable.ElementType => typeof(CatalogItem);
         System.Linq.Expressions.Expression IQueryable.Expression => QueryDocuments().Expression;
         IQueryProvider IQueryable.Provider => QueryDocuments().Provider;

@@ -1,3 +1,4 @@
+using SkyCD.SDK.Capabilities.Sources;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -16,7 +17,7 @@ public sealed class FtpSetupTests
     public async Task FormUsesTheSelectedTransportDefaultPort(string folderType, int expectedPort)
     {
         var plugin = new FtpInternetSource(RemoteCatalogTestSetup.Icons, new RemoteCatalogTestSetup.TestSettingsStorage());
-        using var page = Assert.IsType<PluginConfigurationPage>(await plugin.GetFormFieldsForCreateAsync(folderType, null, null));
+        using var page = Assert.IsAssignableFrom<ILiveSourceConfigurationArea>(await plugin.CreateConfigurationAreaAsync(folderType, null, null, null));
         var form = Assert.IsAssignableFrom<UserControl>(page.Content);
         var content = Assert.IsType<StackPanel>(form.Content);
         var port = Assert.Single(content.Children.OfType<SkyNumericUpDown>());

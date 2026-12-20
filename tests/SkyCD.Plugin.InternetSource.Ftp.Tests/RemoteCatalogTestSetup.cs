@@ -1,6 +1,7 @@
 using SkyCD.SDK.Services;
 using SkyCD.SDK.Services.Exceptions;
-using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
 
@@ -12,13 +13,15 @@ internal static class RemoteCatalogTestSetup
     {
         private readonly SftpHostKeyStoreTests.InMemoryPluginCollection collection = new();
 
-        public IPluginTemporaryCollection CreateTemporaryCollection(string name) =>
+        public IPluginSettingsCollection<TSettings, TId> GetSettingsCollection<TSettings, TId>() where TSettings : class, IModel<TId>, new() where TId : notnull => throw new System.NotSupportedException();
+
+        public IPluginTemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull =>
             throw new System.NotSupportedException();
 
-        public IPluginCollection OpenCollection(string name)
+        public IPluginCollection<TRecord, TId> GetCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull
         {
             Xunit.Assert.Equal(collection.Name, name);
-            return collection;
+            return (IPluginCollection<TRecord, TId>)(object)collection;
         }
     }
 

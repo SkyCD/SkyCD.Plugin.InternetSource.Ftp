@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Collections;
+using System.Collections;
+using System.Linq.Expressions;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
@@ -121,20 +123,23 @@ public sealed class SftpHostKeyStoreTests : IDisposable
         }
     }
 
-    internal sealed class InMemoryPluginCollection : IPluginCollection
+    internal sealed class InMemoryPluginCollection : IPluginCollection<SftpHostKeyRecord, string>
     {
-        public Dictionary<string, IReadOnlyDictionary<string, object?>> Documents { get; } = new(StringComparer.Ordinal);
-
+        public Dictionary<string, SftpHostKeyRecord> Documents { get; } = new(StringComparer.Ordinal);
         public string Name => "sftp-known-hosts";
-
-        public PluginDocumentRecord? Get(string id) =>
-            Documents.TryGetValue(id, out var fields) ? new PluginDocumentRecord(id, fields) : null;
-
-        public IReadOnlyList<PluginDocumentRecord> GetAll() =>
-            Documents.Select(pair => new PluginDocumentRecord(pair.Key, pair.Value)).ToList();
-
-        public void Upsert(string id, IReadOnlyDictionary<string, object?> fields) => Documents[id] = fields;
-
-        public void Delete(string id) => Documents.Remove(id);
+        public event EventHandler<SftpHostKeyRecord>? Changed { add { } remove { } }
+        public SftpHostKeyRecord? FindById(string id) => Documents.GetValueOrDefault(id);
+        public SftpHostKeyRecord? this[string id] { get => FindById(id); set { if (value is null) Documents.Remove(id); else Documents[id] = value; } }
+        private IQueryable<SftpHostKeyRecord> Query => Documents.Values.AsQueryable();
+        public Type ElementType => Query.ElementType;
+        public Expression Expression => Query.Expression;
+        public IQueryProvider Provider => Query.Provider;
+        public bool IsReadOnly => false;
+        public void Add(SftpHostKeyRecord item) => Documents[item.Id] = item;
+        public void Clear() => Documents.Clear();
+        public bool Contains(SftpHostKeyRecord item) => Equals(FindById(item.Id), item);
+        public bool Remove(SftpHostKeyRecord item) => Documents.Remove(item.Id);
+        public IEnumerator<SftpHostKeyRecord> GetEnumerator() => Query.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }
