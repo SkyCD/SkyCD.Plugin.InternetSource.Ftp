@@ -26,17 +26,17 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.113, 3.0.0-alpha.113]",
-        "resolved": "3.0.0-alpha.113",
-        "contentHash": "PY/XNRUynHmVj6E5cdlsDVHlRHBUfxde/Pf18ZmNLo+z3ekwi0hneLADPgXTYn9TYPwf1hAjG5WW/PaPRUl63w=="
+        "requested": "[3.0.0-alpha.115, 3.0.0-alpha.115]",
+        "resolved": "3.0.0-alpha.115",
+        "contentHash": "T3BhDpEe1cawk/jEMq8pnSV7QU4wNwGchO5vMTewv4j7sAlXxLYtRz541ONO7i9I7Noct5xV8TMBrzYIH8H0Mg=="
       },
       "SkyCD.Testing": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
         "resolved": "3.0.0-alpha.9",
-        "contentHash": "JuQxhkwNdEl9pnxCQSzwWt3MZnPfJXen0i2FyMaHdxCaGUai6LtnOaM9XdBQFpJKucdC+CafZRsK+q9NUaFKYg==",
+        "contentHash": "y078chjukggJ4U9mWKxx1vupcjE10ZgiLFPJcNKypGqoNsQzbFmlzovh7hlx1JVTBrMgDb4XWDopVgOGux7BHg==",
         "dependencies": {
-          "SkyCD.SDK": "[3.0.0-alpha.113, 4.0.0)"
+          "SkyCD.SDK": "[3.0.0-alpha.115, 4.0.0)"
         }
       },
       "SkyCD.UI.Components": {
