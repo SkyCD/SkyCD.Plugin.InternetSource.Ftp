@@ -40,17 +40,13 @@ public sealed partial class FtpInternetSource
         $"{KnownPropertyKeys.LiveSourceConfiguration}.keyFilePassphrase",
     ];
 
-    public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
-        string? catalogParentId, CancellationToken cancellationToken = default)
+    public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
+        string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Connectors.FirstOrDefault(connector => connector.Scheme == folderType) is not { } connector)
-        {
-            return Task.FromResult<PluginConfigurationPage?>(null);
-        }
-
-        var view = new RemoteSourceSetupView(connector);
-        return Task.FromResult<PluginConfigurationPage?>(new(() => view, view.AcceptAsync, view.Release));
+        var connector = Connectors.FirstOrDefault(connector => connector.Scheme == folderType)
+            ?? throw new ArgumentOutOfRangeException(nameof(folderType), folderType, "Unsupported source type.");
+        return Task.FromResult<ILiveSourceConfigurationArea>(new RemoteSourceSetupView(connector, initialConfiguration as FtpSourceConfiguration));
     }
 
     internal static IReadOnlyDictionary<string, string?> CreateSettings(RemoteLocation location, RemoteCredentials credentials,
@@ -73,7 +69,7 @@ public sealed partial class FtpInternetSource
         };
     }
 
-    public async Task RegisterAsync(CatalogItem folder, ILiveSourceWriter token, CancellationToken cancellationToken)
+    public async Task RegisterAsync(CatalogItem folder, CancellationToken cancellationToken)
     {
         if (catalog is null || Connectors.FirstOrDefault(connector => connector.Scheme == folder.SourceType) is not { } connector)
         {
@@ -98,7 +94,7 @@ public sealed partial class FtpInternetSource
         var scanned = configuration.InitialScanComplete;
         if (scanned && !configuration.IsEnabled)
         {
-            registered[folder.Id] = new(token, connector, connection);
+            registered[folder.Id] = new( connector, connection);
             return;
         }
 
@@ -107,7 +103,7 @@ public sealed partial class FtpInternetSource
         using var repository = catalog.Active;
         foreach (var record in records.Values)
         {
-            await token.UpsertAsync(record, cancellationToken).ConfigureAwait(false);
+            await repository.Items.UpsertAsync(record.InSourceFolder("SkyCD.Plugin.InternetSource.Ftp", folder.Id), cancellationToken).ConfigureAwait(false);
         }
 
         await foreach (var record in repository.Items.GetAll(cancellationToken).ConfigureAwait(false))
@@ -115,13 +111,13 @@ public sealed partial class FtpInternetSource
             if (Equals(record.Properties.GetValueOrDefault(RemoteSourceFolder), folder.Id) &&
                 record.Properties.GetValueOrDefault(RemoteRecordId) is string id && !records.ContainsKey(id))
             {
-                await token.DeleteAsync(id, cancellationToken).ConfigureAwait(false);
+                await repository.Items.DeleteAsync(record.Id, cancellationToken).ConfigureAwait(false);
             }
         }
 
         if (!scanned)
         {
-            await token.UpsertAsync(folder with
+            await repository.Items.UpsertAsync(folder with
             {
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection
                 {
@@ -131,7 +127,7 @@ public sealed partial class FtpInternetSource
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        registered[folder.Id] = new(token, connector, connection);
+        registered[folder.Id] = new( connector, connection);
     }
 
     private sealed record ConnectionSettings(RemoteLocation Location, RemoteCredentials Credentials);
@@ -194,18 +190,11 @@ public sealed partial class FtpInternetSource
         return records;
     }
 
-    public Task UnregisterAsync(ILiveSourceWriter token, CancellationToken cancellationToken)
+    public Task UnregisterAsync(string folderId, CancellationToken cancellationToken)
     {
-        foreach (var registration in registered)
-        {
-            if (ReferenceEquals(registration.Value.Token, token))
-            {
-                registered.TryRemove(registration);
-            }
-        }
-
+        registered.TryRemove(folderId, out _);
         return Task.CompletedTask;
     }
 
-    private sealed record RegisteredConnection(ILiveSourceWriter Token, IFtpTransport Transport, ConnectionSettings Settings);
+    private sealed record RegisteredConnection( IFtpTransport Transport, ConnectionSettings Settings);
 }

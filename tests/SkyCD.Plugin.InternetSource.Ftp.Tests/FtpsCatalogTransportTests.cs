@@ -258,10 +258,10 @@ public sealed class FtpsCatalogTransportTests
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
 
-        await source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(catalog), CancellationToken.None);
+        await source.RegisterAsync(folder, CancellationToken.None);
 
-        Assert.Contains(catalog.Writes, write => write.Record.Path == "nested/top.txt");
-        Assert.Contains(catalog.Writes, write => write.Record.Path == "nested/child/file.txt");
+        Assert.Contains(catalog.Writes, write => write.Path == "nested/top.txt");
+        Assert.Contains(catalog.Writes, write => write.Path == "nested/child/file.txt");
         Assert.Empty(catalog.Deletes);
     }
 }

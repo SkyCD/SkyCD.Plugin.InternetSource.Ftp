@@ -5,19 +5,23 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
+using SkyCD.Plugin.InternetSource.Ftp.Configuration;
 using SkyCD.SDK.Capabilities.Configuration;
 using SkyCD.SDK.Capabilities.Sources;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Views;
 
-internal sealed partial class RemoteSourceSetupView : UserControl
+internal sealed partial class RemoteSourceSetupView : UserControl, ILiveSourceConfigurationArea
 {
     private readonly IFtpTransport connector;
     private readonly Endpoint endpoint = new();
     private readonly SftpHostKeyFieldsViewModel? trust;
+    private readonly FtpSourceConfiguration original;
+    private FtpSourceConfiguration validated;
+    private readonly bool initialScanComplete;
 
-    internal RemoteSourceSetupView(IFtpTransport connector)
+    internal RemoteSourceSetupView(IFtpTransport connector, FtpSourceConfiguration? initial = null)
     {
         this.connector = connector;
         var isSftp = connector is SftpCatalogConnector;
@@ -66,7 +70,52 @@ internal sealed partial class RemoteSourceSetupView : UserControl
 
         Host.TextChanged += (_, _) => UpdateEndpoint();
         Port.ValueChanged += (_, _) => UpdateEndpoint();
+        if (initial is not null)
+        {
+            Host.Text = initial.Host;
+            Tls.SelectedIndex = (int)initial.TlsMode;
+            Port.Value = initial.Port;
+            Path.Text = initial.Path;
+            Username.Text = initial.Username;
+            Password.Text = initial.Password;
+            Anonymous.IsChecked = initial.Anonymous;
+            UseKeyFile.IsChecked = initial.AuthMethod == RemoteAuthMethod.PrivateKey;
+            KeyFile.Text = initial.KeyFilePath;
+            KeyPassphrase.Text = initial.KeyFilePassphrase;
+            KeepUpdated.IsChecked = initial.IsEnabled;
+        }
+        initialScanComplete = initial?.InitialScanComplete ?? false;
         UpdateEndpoint();
+        original = Snapshot();
+        validated = original;
+    }
+
+    object IConfigurationArea.Content => this;
+    public bool IsChanged => original != Snapshot();
+    public ILiveSourceConfigurationModel Configuration => validated;
+    public void Dispose() => Release();
+
+    private FtpSourceConfiguration Snapshot() => new()
+    {
+        ConnectionType = connector.Scheme,
+        Host = Host.Text?.Trim(),
+        Port = (int)(Port.Value ?? 0),
+        Path = Path.Text,
+        Username = Anonymous.IsChecked == true ? null : Username.Text,
+        Password = Anonymous.IsChecked == true || UseKeyFile.IsChecked == true ? null : Password.Text,
+        Anonymous = Anonymous.IsChecked == true,
+        TlsMode = (RemoteTlsMode)Tls.SelectedIndex,
+        AuthMethod = Anonymous.IsChecked != true && UseKeyFile.IsChecked == true ? RemoteAuthMethod.PrivateKey : RemoteAuthMethod.Password,
+        KeyFilePath = Anonymous.IsChecked != true && UseKeyFile.IsChecked == true ? KeyFile.Text : null,
+        KeyFilePassphrase = Anonymous.IsChecked != true && UseKeyFile.IsChecked == true ? KeyPassphrase.Text : null,
+        IsEnabled = KeepUpdated.IsChecked == true,
+        InitialScanComplete = initialScanComplete
+    };
+
+    private bool Error(string message)
+    {
+        DataValidationErrors.SetErrors(Host, new[] { message });
+        return false;
     }
 
     private void UpdateEndpoint()
@@ -75,17 +124,19 @@ internal sealed partial class RemoteSourceSetupView : UserControl
         endpoint.Port = Port.Value is >= 1 and <= 65535 ? (int)Port.Value.Value : 0;
     }
 
-    internal async Task<PluginConfigurationResult> AcceptAsync(CancellationToken cancellationToken)
+    public async Task<bool> ValidateAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        DataValidationErrors.SetErrors(Host, null);
         UpdateEndpoint();
         if (Uri.CheckHostName(endpoint.Host) == UriHostNameType.Unknown || endpoint.Port is < 1 or > 65535)
         {
-            return new PluginConfigurationResult { Success = false, Error = "Enter a valid server host and Port." };
+            return Error("Enter a valid server host and Port.");
         }
 
         if (trust is { HostKeyIsTrusted: false })
         {
-            return new PluginConfigurationResult { Success = false, Error = "Check and confirm the SSH host key first." };
+            return Error("Check and confirm the SSH host key first.");
         }
 
         var location = new RemoteLocation(connector.Scheme, endpoint.Host, endpoint.Port, connector.NormalizePath(Path.Text),
@@ -95,7 +146,7 @@ internal sealed partial class RemoteSourceSetupView : UserControl
             KeyFile.Text, KeyPassphrase.Text);
         if (!connector.CanConfirmCredentials(credentials))
         {
-            return new PluginConfigurationResult { Success = false, Error = "Enter the credentials required by the server." };
+            return Error("Enter the credentials required by the server.");
         }
 
         try
@@ -105,19 +156,12 @@ internal sealed partial class RemoteSourceSetupView : UserControl
                 using var session = connector.Connect(location, credentials, cancellationToken);
                 session.ListDirectory(location.Path);
             }, cancellationToken);
-            return new PluginConfigurationResult
-            {
-                Success = true,
-                Settings = FtpInternetSource.CreateSettings(location, credentials, KeepUpdated.IsChecked == true),
-            };
+            validated = Snapshot() with { Path = location.Path };
+            return true;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return new PluginConfigurationResult
-            {
-                Success = false,
-                Error = SecretSanitizer.Sanitize(exception.Message),
-            };
+            return Error(SecretSanitizer.Sanitize(exception.Message));
         }
     }
 

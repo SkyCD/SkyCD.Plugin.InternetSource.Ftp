@@ -49,15 +49,15 @@ public sealed class FtpCatalogTransportTests
 
         await RegisterAsync(catalog, server.Port);
 
-        var files = catalog.Writes.Where(write => write.Record.Kind == CatalogItemKind.File)
-            .Select(write => write.Record).ToArray();
+        var files = catalog.Writes.Where(write => write.Kind == CatalogItemKind.File)
+            .ToArray();
         Assert.Equal(21, files.Sum(file => file.Size));
         Assert.Contains(files, file => file.Path == "top.txt");
         Assert.Contains(files, file => file.Path == "docs/nested/deep.txt");
         var readme = Assert.Single(files, file => file.Name == "readme.txt");
         Assert.Equal(11, readme.Size);
         Assert.Equal("docs/readme.txt", readme.Path);
-        Assert.Equal("/transport/docs/readme.txt", readme.Id);
+        Assert.Equal("/transport/docs/readme.txt", readme.SourceRecordId);
         Assert.Equal("/docs", readme.Properties["RealPath"]);
         Assert.Equal("rw-r--r--", readme.Properties["Permission"]);
         Assert.Equal(Stamp.ToString("O"), readme.Properties["FileDateTime"]);
@@ -78,7 +78,7 @@ public sealed class FtpCatalogTransportTests
 
         await RegisterAsync(catalog, server.Port);
 
-        Assert.Contains(catalog.Writes, write => write.Record.Name == "readme.txt");
+        Assert.Contains(catalog.Writes, write => write.Name == "readme.txt");
         Assert.Contains(server.Commands, command => command.StartsWith("LIST", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -90,9 +90,9 @@ public sealed class FtpCatalogTransportTests
 
         await RegisterAsync(catalog, server.Port, "/docs");
 
-        Assert.Contains(catalog.Writes, write => write.Record.Path == "readme.txt");
-        Assert.Contains(catalog.Writes, write => write.Record.Path == "nested/deep.txt");
-        Assert.DoesNotContain(catalog.Writes, write => write.Record.Name == "top.txt");
+        Assert.Contains(catalog.Writes, write => write.Path == "readme.txt");
+        Assert.Contains(catalog.Writes, write => write.Path == "nested/deep.txt");
+        Assert.DoesNotContain(catalog.Writes, write => write.Name == "top.txt");
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class FtpCatalogTransportTests
 
         await RegisterAsync(catalog, server.Port, credentials: new RemoteCredentials(null, null, true));
 
-        Assert.Contains(catalog.Writes, write => write.Record.Name == "top.txt");
+        Assert.Contains(catalog.Writes, write => write.Name == "top.txt");
         Assert.Contains(server.Commands, command => command.StartsWith("USER anonymous", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -156,7 +156,7 @@ public sealed class FtpCatalogTransportTests
         Assert.Empty(catalog.Deletes);
         server.DropListings.Remove(path);
         await RegisterAsync(catalog, server.Port);
-        Assert.Contains(catalog.Writes, write => write.Record.Name == "deep.txt");
+        Assert.Contains(catalog.Writes, write => write.Name == "deep.txt");
         Assert.True(server.ConnectionCount >= 2);
     }
 
@@ -228,7 +228,7 @@ public sealed class FtpCatalogTransportTests
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
         var source = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], catalog);
-        return source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(catalog), cancellationToken);
+        return source.RegisterAsync(folder, cancellationToken);
     }
 
     private static RemoteLocation Location(int port, string path) =>

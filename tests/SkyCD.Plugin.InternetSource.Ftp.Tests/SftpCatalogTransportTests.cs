@@ -84,19 +84,17 @@ public sealed class SftpCatalogTransportTests
             SourceType = "sftp",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
-        var token = new LiveSourceRegistrationTests.TestToken(catalog);
 
-        await Assert.ThrowsAsync<RemoteHostKeyException>(() => source.RegisterAsync(folder, token, CancellationToken.None));
+        await Assert.ThrowsAsync<RemoteHostKeyException>(() => source.RegisterAsync(folder, CancellationToken.None));
         Assert.Empty(catalog.Writes);
         Assert.Empty(catalog.Deletes);
 
         hostKeys.Trust(server);
-        await source.RegisterAsync(folder, token, CancellationToken.None);
+        await source.RegisterAsync(folder, CancellationToken.None);
 
-        var file = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogItemKind.File);
-        Assert.Same(token, file.Token);
-        Assert.Equal("child/file.txt", file.Record.Path);
-        Assert.Equal(42, file.Record.Size);
+        var file = Assert.Single(catalog.Writes, write => write.Kind == CatalogItemKind.File);
+        Assert.Equal("child/file.txt", file.Path);
+        Assert.Equal(42, file.Size);
     }
 
     [Fact]

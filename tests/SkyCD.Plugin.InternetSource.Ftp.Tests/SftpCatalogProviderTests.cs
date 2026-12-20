@@ -111,8 +111,8 @@ public sealed class SftpCatalogProviderTests : IDisposable
 
         var catalog = await RegisterAsync(connector);
 
-        Assert.Contains(catalog.Writes, write => write.Record.Path == "child/file.txt" && write.Record.Size == 42);
-        Assert.Contains(catalog.Writes, write => write.Record.Path == "top.txt" && write.Record.Size == 7);
+        Assert.Contains(catalog.Writes, write => write.Path == "child/file.txt" && write.Size == 42);
+        Assert.Contains(catalog.Writes, write => write.Path == "top.txt" && write.Size == 7);
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
         var catalog = await RegisterAsync(connector);
 
         Assert.DoesNotContain("/a/loop", session.Listed);
-        Assert.Contains(catalog.Writes, write => write.Record.Path == "a/file.txt");
+        Assert.Contains(catalog.Writes, write => write.Path == "a/file.txt");
     }
 
     private static async Task<LiveSourceRegistrationTests.TestCatalog> RegisterAsync(FakeSftpConnector connector)
@@ -149,7 +149,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
             SourceType = "sftp",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
-        await source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(catalog), CancellationToken.None);
+        await source.RegisterAsync(folder, CancellationToken.None);
         return catalog;
     }
 

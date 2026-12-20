@@ -10,7 +10,6 @@ using Renci.SshNet.Sftp;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
 using SkyCD.SDK.Services;
-using SkyCD.SDK.Capabilities.Storage;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -37,7 +36,7 @@ internal sealed class SftpCatalogConnector : IFtpTransport
 
     private static SftpHostKeyStorageStore CreateSettingsStore(IPluginDatabaseService settingsStorage)
     {
-        var store = new SftpHostKeyStorageStore(settingsStorage.OpenCollection("sftp-known-hosts"));
+        var store = new SftpHostKeyStorageStore(settingsStorage.GetCollection<SftpHostKeyRecord, string>("sftp-known-hosts"));
         store.MigrateFrom(SftpHostKeyFileStore.Default);
         return store;
     }
