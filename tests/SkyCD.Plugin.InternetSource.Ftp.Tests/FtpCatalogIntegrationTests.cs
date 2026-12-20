@@ -35,19 +35,19 @@ public sealed class FtpCatalogIntegrationTests
         var firstCatalog = new LiveSourceRegistrationTests.TestCatalog();
         var source = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], firstCatalog);
 
-        await source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(), CancellationToken.None);
+        await source.RegisterAsync(folder, CancellationToken.None);
 
-        var file = Assert.Single(firstCatalog.Writes, write => write.Record.Kind == CatalogItemKind.File).Record;
+        var file = Assert.Single(firstCatalog.Writes, write => write.Kind == CatalogItemKind.File);
         Assert.Equal("docs/my file.txt", file.Path);
         Assert.Equal(5, file.Size);
         Assert.DoesNotContain(file.Properties, property => Equals(password, property.Value));
-        var state = Assert.Single(firstCatalog.Writes, write => write.Record.Kind == CatalogItemKind.Folder).Record;
+        var state = Assert.Single(firstCatalog.Writes, write => write.Kind == CatalogItemKind.Folder);
         var restored = folder with { Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.ApplyConfigurationPatch(folder, state)) };
         server.Dispose();
 
         var reopenedCatalog = new LiveSourceRegistrationTests.TestCatalog();
         var reopened = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], reopenedCatalog);
-        await reopened.RegisterAsync(restored, new LiveSourceRegistrationTests.TestToken(), CancellationToken.None);
+        await reopened.RegisterAsync(restored, CancellationToken.None);
 
         Assert.Empty(reopenedCatalog.Writes);
         Assert.Empty(reopenedCatalog.Deletes);

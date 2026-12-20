@@ -1,3 +1,4 @@
+using SkyCD.SDK.Properties;
 using System.Globalization;
 using SkyCD.SDK.Collections;
 using SkyCD.SDK.Models;
@@ -59,23 +60,21 @@ public sealed class LiveSourceRegistrationTests
             SourceType = "ftp",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
-        var token = new TestToken();
 
-        await provider.RegisterAsync(folder, token, CancellationToken.None);
+        await provider.RegisterAsync(folder, CancellationToken.None);
 
-        var entry = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogItemKind.File);
-        Assert.Same(token, entry.Token);
-        Assert.Equal("nested/report.txt", entry.Record.Path);
-        Assert.Equal(42, entry.Record.Size);
-        Assert.Equal((token, "/pub/old.txt"), Assert.Single(catalog.Deletes));
+        var entry = Assert.Single(catalog.Writes, write => write.Kind == CatalogItemKind.File);
+        Assert.Equal("nested/report.txt", entry.Path);
+        Assert.Equal(42, entry.Size);
+        Assert.Equal("source-old", Assert.Single(catalog.Deletes));
 
-        var initialScan = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogItemKind.Folder);
+        var initialScan = Assert.Single(catalog.Writes, write => write.Kind == CatalogItemKind.Folder);
         catalog.Writes.Clear();
         catalog.Deletes.Clear();
         await provider.RegisterAsync(folder with
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.ApplyConfigurationPatch(folder, initialScan.Record))
-        }, token, CancellationToken.None);
+            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.ApplyConfigurationPatch(folder, initialScan))
+        }, CancellationToken.None);
         Assert.Empty(catalog.Writes);
         Assert.Empty(catalog.Deletes);
 
@@ -85,12 +84,12 @@ public sealed class LiveSourceRegistrationTests
             files.CopyFileToAsync("/source/other/report.txt", destination, CancellationToken.None));
         Assert.Empty(destination.ToArray());
 
-        await files.CopyFileToAsync(entry.Record.Id, destination, CancellationToken.None);
+        await files.CopyFileToAsync(entry.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId)!, destination, CancellationToken.None);
         Assert.Equal(new byte[] { 42 }, destination.ToArray());
 
-        await provider.UnregisterAsync(token, CancellationToken.None);
+        await provider.UnregisterAsync(folder.Id, CancellationToken.None);
         await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
-            files.CopyFileToAsync(entry.Record.Id, destination, CancellationToken.None));
+            files.CopyFileToAsync(entry.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId)!, destination, CancellationToken.None));
 
     }
 
@@ -115,10 +114,10 @@ public sealed class LiveSourceRegistrationTests
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
 
-        await provider.RegisterAsync(folder, new TestToken(), CancellationToken.None);
+        await provider.RegisterAsync(folder, CancellationToken.None);
 
-        var file = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogItemKind.File).Record;
-        Assert.Equal("/scripted/reports/annual.txt", file.Id);
+        var file = Assert.Single(catalog.Writes, write => write.Kind == CatalogItemKind.File);
+        Assert.Equal("/scripted/reports/annual.txt", file.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId));
         Assert.Equal("reports/annual.txt", file.Path);
         Assert.Equal(42, file.Size);
         Assert.Empty(catalog.Deletes);
@@ -139,7 +138,7 @@ public sealed class LiveSourceRegistrationTests
         };
 
         await Assert.ThrowsAsync<RemoteConnectionException>(
-            () => provider.RegisterAsync(folder, new TestToken(), CancellationToken.None));
+            () => provider.RegisterAsync(folder, CancellationToken.None));
 
         Assert.Empty(catalog.Writes);
         Assert.Empty(catalog.Deletes);
@@ -189,7 +188,6 @@ public sealed class LiveSourceRegistrationTests
         };
     }
 
-    internal sealed class TestToken : ICatalogMediaToken;
 
     private sealed class TestConnector : IFtpTransport
     {
@@ -232,6 +230,7 @@ public sealed class LiveSourceRegistrationTests
         public ICatalog Active => this;
         public ICatalog CreateTemporary() => throw new NotSupportedException();
         public ICatalogItemsCollection Items => this;
+
         public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
@@ -245,8 +244,8 @@ public sealed class LiveSourceRegistrationTests
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => QueryDocuments().GetEnumerator();
         public void Dispose() { }
 
-        public List<(ICatalogMediaToken Token, CatalogItem Record)> Writes { get; } = [];
-        public List<(ICatalogMediaToken Token, string Id)> Deletes { get; } = [];
+        public List<CatalogItem> Writes { get; } = [];
+        public List<string> Deletes { get; } = [];
         public string? OpenedCatalogPath => null;
 
         public async IAsyncEnumerable<CatalogItem> GetAll(
@@ -272,16 +271,16 @@ public sealed class LiveSourceRegistrationTests
 
         public IQueryable<CatalogItem> QueryDocuments() => throw new NotSupportedException();
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record, CancellationToken cancellationToken = default)
+        public Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default)
         {
-            Writes.Add((token, record));
+            Writes.Add(record);
             return Task.CompletedTask;
         }
 
-        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId, CancellationToken cancellationToken = default)
+        public Task<bool> DeleteAsync(string sourceRecordId, CancellationToken cancellationToken = default)
         {
-            Deletes.Add((token, sourceRecordId));
-            return Task.CompletedTask;
+            Deletes.Add(sourceRecordId);
+            return Task.FromResult(true);
         }
     }
 }

@@ -6,6 +6,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Linq;
 using System.Threading;
@@ -69,7 +71,7 @@ public sealed partial class FtpInternetSource
         };
     }
 
-    public async Task RegisterAsync(CatalogItem folder, ICatalogMediaToken token, CancellationToken cancellationToken)
+    public async Task RegisterAsync(CatalogItem folder, CancellationToken cancellationToken)
     {
         if (catalog is null || Connectors.FirstOrDefault(connector => connector.Scheme == folder.SourceType) is not { } connector)
         {
@@ -94,7 +96,7 @@ public sealed partial class FtpInternetSource
         var scanned = configuration.InitialScanComplete;
         if (scanned && !configuration.IsEnabled)
         {
-            registered[folder.Id] = new(token, connector, connection);
+            registered[folder.Id] = new(connector, connection);
             return;
         }
 
@@ -103,7 +105,7 @@ public sealed partial class FtpInternetSource
         using var repository = catalog.Active;
         foreach (var record in records.Values)
         {
-            await repository.Items.UpsertAsync(token, record, cancellationToken).ConfigureAwait(false);
+            await repository.Items.UpsertAsync(record, cancellationToken).ConfigureAwait(false);
         }
 
         await foreach (var record in repository.Items.GetAll(cancellationToken).ConfigureAwait(false))
@@ -111,13 +113,13 @@ public sealed partial class FtpInternetSource
             if (Equals(record.Properties.GetValueOrDefault(RemoteSourceFolder), folder.Id) &&
                 record.Properties.GetValueOrDefault(RemoteRecordId) is string id && !records.ContainsKey(id))
             {
-                await repository.Items.DeleteAsync(token, id, cancellationToken).ConfigureAwait(false);
+                await repository.Items.DeleteAsync(record.Id, cancellationToken).ConfigureAwait(false);
             }
         }
 
         if (!scanned)
         {
-            await repository.Items.UpsertAsync(token, folder with
+            await repository.Items.UpsertAsync(folder with
             {
                 Properties = new SkyCD.SDK.Properties.PropertiesCollection
                 {
@@ -127,7 +129,7 @@ public sealed partial class FtpInternetSource
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        registered[folder.Id] = new(token, connector, connection);
+        registered[folder.Id] = new(connector, connection);
     }
 
     private sealed record ConnectionSettings(RemoteLocation Location, RemoteCredentials Credentials);
@@ -166,6 +168,7 @@ public sealed partial class FtpInternetSource
                     ? new Dictionary<string, object?>(sourceProperties) : new Dictionary<string, object?>();
                 var transferPath = "/" + folderId + location.Path.TrimEnd('/') + "/" + path;
                 properties[RemoteRecordId] = transferPath;
+                properties[KnownPropertyKeys.LiveSourceRecordId] = transferPath;
                 properties[RemoteSourceFolder] = folderId;
                 properties["RemotePath"] = entry.FullName;
                 properties["RealPath"] = entry.DirectoryPath;
@@ -178,8 +181,12 @@ public sealed partial class FtpInternetSource
                 {
                     properties["FileDateTime"] = modified.ToString("O", CultureInfo.InvariantCulture);
                 }
-                records[transferPath] = new CatalogItem(transferPath, entry.Name, CatalogItemKind.File)
+                const string pluginId = "SkyCD.Plugin.InternetSource.Ftp";
+                var identity = $"4:live{pluginId.Length}:{pluginId}{folderId.Length}:{folderId}{transferPath.Length}:{transferPath}";
+                var itemId = "source-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+                records[transferPath] = new CatalogItem(itemId, entry.Name, CatalogItemKind.File)
                 {
+                    ParentId = folderId,
                     Path = path,
                     Size = entry.Size,
                     Properties = new SkyCD.SDK.Properties.PropertiesCollection(properties),
@@ -190,18 +197,11 @@ public sealed partial class FtpInternetSource
         return records;
     }
 
-    public Task UnregisterAsync(ICatalogMediaToken token, CancellationToken cancellationToken)
+    public Task UnregisterAsync(string folderId, CancellationToken cancellationToken)
     {
-        foreach (var registration in registered)
-        {
-            if (ReferenceEquals(registration.Value.Token, token))
-            {
-                registered.TryRemove(registration);
-            }
-        }
-
+        registered.TryRemove(folderId, out _);
         return Task.CompletedTask;
     }
 
-    private sealed record RegisteredConnection(ICatalogMediaToken Token, IFtpTransport Transport, ConnectionSettings Settings);
+    private sealed record RegisteredConnection(IFtpTransport Transport, ConnectionSettings Settings);
 }
