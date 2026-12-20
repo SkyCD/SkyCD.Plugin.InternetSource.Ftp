@@ -59,7 +59,7 @@ public sealed class LiveSourceRegistrationTests
             SourceType = "ftp",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
-        var token = new TestToken();
+        var token = new TestToken(catalog);
 
         await provider.RegisterAsync(folder, token, CancellationToken.None);
 
@@ -115,7 +115,7 @@ public sealed class LiveSourceRegistrationTests
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
 
-        await provider.RegisterAsync(folder, new TestToken(), CancellationToken.None);
+        await provider.RegisterAsync(folder, new TestToken(catalog), CancellationToken.None);
 
         var file = Assert.Single(catalog.Writes, write => write.Record.Kind == CatalogItemKind.File).Record;
         Assert.Equal("/scripted/reports/annual.txt", file.Id);
@@ -139,7 +139,7 @@ public sealed class LiveSourceRegistrationTests
         };
 
         await Assert.ThrowsAsync<RemoteConnectionException>(
-            () => provider.RegisterAsync(folder, new TestToken(), CancellationToken.None));
+            () => provider.RegisterAsync(folder, new TestToken(catalog), CancellationToken.None));
 
         Assert.Empty(catalog.Writes);
         Assert.Empty(catalog.Deletes);
@@ -190,7 +190,11 @@ public sealed class LiveSourceRegistrationTests
         };
     }
 
-    internal sealed class TestToken : ICatalogMediaToken;
+    internal sealed class TestToken(TestCatalog catalog) : ILiveSourceWriter
+    {
+        public Task UpsertAsync(CatalogItem record, CancellationToken cancellationToken = default) => catalog.UpsertAsync(this, record, cancellationToken);
+        public Task DeleteAsync(string sourceRecordId, CancellationToken cancellationToken = default) => catalog.DeleteAsync(this, sourceRecordId, cancellationToken);
+    }
 
     private sealed class TestConnector : IFtpTransport
     {
@@ -244,8 +248,8 @@ public sealed class LiveSourceRegistrationTests
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => QueryDocuments().GetEnumerator();
         public void Dispose() { }
 
-        public List<(ICatalogMediaToken Token, CatalogItem Record)> Writes { get; } = [];
-        public List<(ICatalogMediaToken Token, string Id)> Deletes { get; } = [];
+        public List<(ILiveSourceWriter Token, CatalogItem Record)> Writes { get; } = [];
+        public List<(ILiveSourceWriter Token, string Id)> Deletes { get; } = [];
         public string? OpenedCatalogPath => null;
 
         public async IAsyncEnumerable<CatalogItem> GetAll(
@@ -271,13 +275,13 @@ public sealed class LiveSourceRegistrationTests
 
         public IQueryable<CatalogItem> QueryDocuments() => throw new NotSupportedException();
 
-        public Task UpsertAsync(ICatalogMediaToken token, CatalogItem record, CancellationToken cancellationToken = default)
+        public Task UpsertAsync(ILiveSourceWriter token, CatalogItem record, CancellationToken cancellationToken = default)
         {
             Writes.Add((token, record));
             return Task.CompletedTask;
         }
 
-        public Task DeleteAsync(ICatalogMediaToken token, string sourceRecordId, CancellationToken cancellationToken = default)
+        public Task DeleteAsync(ILiveSourceWriter token, string sourceRecordId, CancellationToken cancellationToken = default)
         {
             Deletes.Add((token, sourceRecordId));
             return Task.CompletedTask;

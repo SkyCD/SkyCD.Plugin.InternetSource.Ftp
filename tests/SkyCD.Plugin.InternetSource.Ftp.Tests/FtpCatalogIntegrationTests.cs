@@ -35,7 +35,7 @@ public sealed class FtpCatalogIntegrationTests
         var firstCatalog = new LiveSourceRegistrationTests.TestCatalog();
         var source = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], firstCatalog);
 
-        await source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(), CancellationToken.None);
+        await source.RegisterAsync(folder, new LiveSourceRegistrationTests.TestToken(firstCatalog), CancellationToken.None);
 
         var file = Assert.Single(firstCatalog.Writes, write => write.Record.Kind == CatalogItemKind.File).Record;
         Assert.Equal("docs/my file.txt", file.Path);
@@ -47,7 +47,7 @@ public sealed class FtpCatalogIntegrationTests
 
         var reopenedCatalog = new LiveSourceRegistrationTests.TestCatalog();
         var reopened = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], reopenedCatalog);
-        await reopened.RegisterAsync(restored, new LiveSourceRegistrationTests.TestToken(), CancellationToken.None);
+        await reopened.RegisterAsync(restored, new LiveSourceRegistrationTests.TestToken(reopenedCatalog), CancellationToken.None);
 
         Assert.Empty(reopenedCatalog.Writes);
         Assert.Empty(reopenedCatalog.Deletes);

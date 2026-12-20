@@ -84,7 +84,7 @@ public sealed class SftpCatalogTransportTests
             SourceType = "sftp",
             Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
-        var token = new LiveSourceRegistrationTests.TestToken();
+        var token = new LiveSourceRegistrationTests.TestToken(catalog);
 
         await Assert.ThrowsAsync<RemoteHostKeyException>(() => source.RegisterAsync(folder, token, CancellationToken.None));
         Assert.Empty(catalog.Writes);
