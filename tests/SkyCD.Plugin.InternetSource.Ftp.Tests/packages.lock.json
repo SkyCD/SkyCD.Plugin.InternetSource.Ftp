@@ -28,13 +28,13 @@
         "type": "Direct",
         "requested": "[3.0.0-alpha.113, 3.0.0-alpha.113]",
         "resolved": "3.0.0-alpha.113",
-        "contentHash": "G66xyDw4cTxWWD/A+xQcAvAeVem+sdZ2ajFim6ReSpcAK0KIqb9qmF5gDnoQbNNBkvLDF0PO0NSbfgW4i9B+cA=="
+        "contentHash": "FhDqtwju3nv8GHQFxypwEcOeUKuRopu+qRLG2FeJPf4dXbMXIELpRpV7Um2qwaa+RM6xxToeUPdEY58VE2wA5w=="
       },
       "SkyCD.Testing": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.9, 3.0.0-alpha.9]",
         "resolved": "3.0.0-alpha.9",
-        "contentHash": "H9L50scKnttrPt4ud7rgeD7KdGsaK/pEMXwIWuDPipn4f6xEHmGFu8BimtPLsQFP6ApRUvnLk9rlEhMqrtN1rA==",
+        "contentHash": "ByjI545Nl8xP7MYIijMUVXN2VLGZPTPxNIgY1yp+kWvc5yBOqv2Om2nZUz4qK2Rx0nj0UK2VR8EOAxhNTpKzmA==",
         "dependencies": {
           "SkyCD.SDK": "[3.0.0-alpha.113, 4.0.0)"
         }
