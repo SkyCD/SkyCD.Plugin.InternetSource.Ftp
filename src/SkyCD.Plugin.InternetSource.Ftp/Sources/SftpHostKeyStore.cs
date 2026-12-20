@@ -4,7 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using SkyCD.SDK.Capabilities.Storage;
+using SkyCD.SDK.Collections;
+using SkyCD.SDK.Models;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 
@@ -22,7 +23,10 @@ internal sealed record SftpHostKeyInfo(string Fingerprint, string KeyName)
     public static string FormatFingerprint(string fingerPrintSha256) => "SHA256:" + fingerPrintSha256;
 }
 
-internal sealed record SftpHostKeyRecord(string Host, int Port, string Fingerprint, string KeyName, DateTime TrustedUtc);
+internal sealed record SftpHostKeyRecord(string Host, int Port, string Fingerprint, string KeyName, DateTime TrustedUtc) : IModel<string>
+{
+    public string Id => $"{Port}:{Host.ToLowerInvariant()}";
+}
 
 /// <summary>
 /// Storage of explicitly confirmed SFTP host keys. A host key is trusted only when it has an entry here;
@@ -186,10 +190,10 @@ internal sealed class SftpHostKeyStorageStore : ISftpHostKeyStore
     private const string KeyNameField = "keyName";
     private const string TrustedUtcField = "trustedUtc";
 
-    private readonly IPluginCollection collection;
+    private readonly IPluginCollection<SftpHostKeyRecord, string> collection;
     private readonly object gate = new();
 
-    public SftpHostKeyStorageStore(IPluginCollection collection)
+    public SftpHostKeyStorageStore(IPluginCollection<SftpHostKeyRecord, string> collection)
     {
         this.collection = collection ?? throw new ArgumentNullException(nameof(collection));
     }
@@ -217,18 +221,12 @@ internal sealed class SftpHostKeyStorageStore : ISftpHostKeyStore
             {
                 if (existing.Port == port && string.Equals(existing.Host, host, StringComparison.OrdinalIgnoreCase))
                 {
-                    collection.Delete(IdOf(existing.Host, existing.Port));
+                    collection.Remove(existing);
                 }
             }
 
-            collection.Upsert(IdOf(host, port), new Dictionary<string, object?>
-            {
-                [HostField] = host,
-                [PortField] = (long)port,
-                [FingerprintField] = key.Fingerprint,
-                [KeyNameField] = key.KeyName,
-                [TrustedUtcField] = DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture),
-            });
+            var record = new SftpHostKeyRecord(host, port, key.Fingerprint, key.KeyName, DateTime.UtcNow);
+            collection[record.Id] = record;
         }
     }
 
@@ -242,7 +240,7 @@ internal sealed class SftpHostKeyStorageStore : ISftpHostKeyStore
                 record.Port == port && string.Equals(record.Host, host, StringComparison.OrdinalIgnoreCase)).ToList();
             foreach (var record in matching)
             {
-                collection.Delete(IdOf(record.Host, record.Port));
+                collection.Remove(record);
             }
 
             return matching.Count > 0;
@@ -266,14 +264,7 @@ internal sealed class SftpHostKeyStorageStore : ISftpHostKeyStore
                     continue;
                 }
 
-                collection.Upsert(IdOf(record.Host, record.Port), new Dictionary<string, object?>
-                {
-                    [HostField] = record.Host,
-                    [PortField] = (long)record.Port,
-                    [FingerprintField] = record.Fingerprint,
-                    [KeyNameField] = record.KeyName,
-                    [TrustedUtcField] = record.TrustedUtc.ToString("O", CultureInfo.InvariantCulture),
-                });
+                collection[record.Id] = record;
             }
         }
     }
@@ -281,27 +272,6 @@ internal sealed class SftpHostKeyStorageStore : ISftpHostKeyStore
     private static IEnumerable<SftpHostKeyRecord> LegacyRecords(ISftpHostKeyStore legacy) =>
         legacy is SftpHostKeyFileStore fileStore ? fileStore.ReadAll() : [];
 
-    private static string IdOf(string host, int port) => $"{port}:{host.ToLowerInvariant()}";
 
-    private List<SftpHostKeyRecord> ReadAll()
-    {
-        var records = new List<SftpHostKeyRecord>();
-        foreach (var document in collection.GetAll())
-        {
-            if (document.Fields[HostField] is not string host ||
-                document.Fields[FingerprintField] is not string fingerprint)
-            {
-                continue;
-            }
-
-            var port = Convert.ToInt32(document.Fields[PortField], CultureInfo.InvariantCulture);
-            var keyName = document.Fields[KeyNameField] as string ?? string.Empty;
-            var trustedText = document.Fields[TrustedUtcField] as string;
-            var trusted = DateTime.TryParse(trustedText, CultureInfo.InvariantCulture,
-                DateTimeStyles.RoundtripKind, out var parsed) ? parsed : default;
-            records.Add(new SftpHostKeyRecord(host, port, fingerprint, keyName, trusted));
-        }
-
-        return records;
-    }
+    private List<SftpHostKeyRecord> ReadAll() => collection.AsEnumerable().ToList();
 }

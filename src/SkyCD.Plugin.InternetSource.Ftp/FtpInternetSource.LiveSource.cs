@@ -40,17 +40,13 @@ public sealed partial class FtpInternetSource
         $"{KnownPropertyKeys.LiveSourceConfiguration}.keyFilePassphrase",
     ];
 
-    public Task<PluginConfigurationPage?> GetFormFieldsForCreateAsync(string folderType, string? catalogPath,
-        string? catalogParentId, CancellationToken cancellationToken = default)
+    public Task<ILiveSourceConfigurationArea> CreateConfigurationAreaAsync(string folderType, string? catalogPath,
+        string? catalogParentId, ILiveSourceConfigurationModel? initialConfiguration, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Connectors.FirstOrDefault(connector => connector.Scheme == folderType) is not { } connector)
-        {
-            return Task.FromResult<PluginConfigurationPage?>(null);
-        }
-
-        var view = new RemoteSourceSetupView(connector);
-        return Task.FromResult<PluginConfigurationPage?>(new(() => view, view.AcceptAsync, view.Release));
+        var connector = Connectors.FirstOrDefault(connector => connector.Scheme == folderType)
+            ?? throw new ArgumentOutOfRangeException(nameof(folderType), folderType, "Unsupported source type.");
+        return Task.FromResult<ILiveSourceConfigurationArea>(new RemoteSourceSetupView(connector, initialConfiguration as FtpSourceConfiguration));
     }
 
     internal static IReadOnlyDictionary<string, string?> CreateSettings(RemoteLocation location, RemoteCredentials credentials,
