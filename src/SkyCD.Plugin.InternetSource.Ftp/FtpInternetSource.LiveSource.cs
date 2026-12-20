@@ -96,7 +96,7 @@ public sealed partial class FtpInternetSource
         var scanned = configuration.InitialScanComplete;
         if (scanned && !configuration.IsEnabled)
         {
-            registered[folder.Id] = new( connector, connection);
+            registered[folder.Id] = new(connector, connection);
             return;
         }
 
@@ -129,7 +129,7 @@ public sealed partial class FtpInternetSource
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        registered[folder.Id] = new( connector, connection);
+        registered[folder.Id] = new(connector, connection);
     }
 
     private sealed record ConnectionSettings(RemoteLocation Location, RemoteCredentials Credentials);
@@ -203,5 +203,5 @@ public sealed partial class FtpInternetSource
         return Task.CompletedTask;
     }
 
-    private sealed record RegisteredConnection( IFtpTransport Transport, ConnectionSettings Settings);
+    private sealed record RegisteredConnection(IFtpTransport Transport, ConnectionSettings Settings);
 }
