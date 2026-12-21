@@ -10,5 +10,5 @@ public sealed class RemoteListingNotSupportedException(string path, string stage
 {
     public string Path { get; } = path;
     public string Stage { get; } = stage;
-    public IReadOnlyList<object> TranslationArguments => [scheme.ToUpperInvariant(), path];
+    public IReadOnlyList<object> TranslationArguments => [scheme.ToUpperInvariant(), Path];
 }

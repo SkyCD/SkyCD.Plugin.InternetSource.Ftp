@@ -8,5 +8,5 @@ namespace SkyCD.Plugin.InternetSource.Ftp.Exceptions;
 
 public sealed class RemoteCertificateValidationException(string target, Exception? innerException = null) : RemoteTlsException(target, $"The TLS certificate of {target} could not be validated.", innerException), IExceptionTranslationArguments
 {
-    public IReadOnlyList<object> TranslationArguments => [target];
+    public IReadOnlyList<object> TranslationArguments => [Target];
 }

@@ -11,5 +11,5 @@ public sealed class RemoteHostKeyException(string target, string fingerprint, bo
     public string Target { get; } = target;
     public string Fingerprint { get; } = fingerprint;
     public bool Changed { get; } = changed;
-    public IReadOnlyList<object> TranslationArguments => [target, fingerprint];
+    public IReadOnlyList<object> TranslationArguments => [Target, Fingerprint];
 }
