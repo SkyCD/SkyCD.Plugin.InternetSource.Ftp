@@ -7,9 +7,10 @@ using System.Threading.Tasks;
 using Renci.SshNet;
 using Renci.SshNet.Common;
 using Renci.SshNet.Sftp;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
-using SkyCD.SDK.Services;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
+using SkyCD.Plugin.InternetSource.Ftp.Exceptions;
+using SkyCD.SDK.Database.PluginData;
+using SkyCD.SDK.UI;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 

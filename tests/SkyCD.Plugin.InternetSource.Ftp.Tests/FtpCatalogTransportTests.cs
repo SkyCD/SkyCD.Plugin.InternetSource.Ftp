@@ -1,14 +1,13 @@
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Database.Catalog.Properties;
 using System.Collections.Generic;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
+
+using SkyCD.Plugin.InternetSource.Ftp.Exceptions;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
@@ -226,7 +225,7 @@ public sealed class FtpCatalogTransportTests
         var folder = new CatalogItem("transport", "Remote", CatalogItemKind.Folder)
         {
             SourceType = "ftp",
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
         var source = new FtpInternetSource([new FtpCatalogConnector(RemoteCatalogTestSetup.Icons)], catalog);
         return source.RegisterAsync(folder, cancellationToken);

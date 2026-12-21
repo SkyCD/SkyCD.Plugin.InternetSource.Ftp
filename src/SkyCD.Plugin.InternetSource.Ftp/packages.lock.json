@@ -25,12 +25,19 @@
         "resolved": "55.1.0",
         "contentHash": "RXA6WEaziJiSt/lrOxbpxfkOyTY1YaeQiCKzsVoQQxEwcoI0dtoTzGiqS47mrqq3zBuETMwaVjI7FLTCcJC80w=="
       },
+      "Microsoft.Security.Utilities.Core": {
+        "type": "Direct",
+        "requested": "[1.21.0, 1.21.0]",
+        "resolved": "1.21.0",
+        "contentHash": "mIHFRwByyMkceEQvFD4MJIYM/BI379U9bFr/N3+sc6lBjExJptgc6cNcZxhcDJY+4m22LlQvgzabzq/jUHCeAg=="
+      },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.116, 3.0.0-alpha.116]",
-        "resolved": "3.0.0-alpha.116",
-        "contentHash": "lYhvsQKqS6r4K0tc1JrRN5r2ZzguhgYgCtajMJaDNszPD8HZj8D056uNsLBIDHggf/jiW4lio6l1y7WMhM7/eg==",
+        "requested": "[3.0.0-alpha.121, 3.0.0-alpha.121]",
+        "resolved": "3.0.0-alpha.121",
+        "contentHash": "wIxbRVXiC4C28ZW//QbGL0oFPTgOfb25r0WEqaK1oh4VOia5UNgFKgGJWy/GsBcOpJVIn1WVTH5RrcYA27phNg==",
         "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
           "SkyCD.IO.FileSystem": "[1.4.0, 2.0.0)"
         }
       },
@@ -180,15 +187,16 @@
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
         "type": "Transitive",
-        "resolved": "8.0.2",
-        "contentHash": "3iE7UF7MQkCv1cxzCahz+Y/guQbTqieyxyaWKhrRO91itI9cOKO76OHeQDahqG4MmW5umr3CcCvGmK92lWNlbg=="
+        "resolved": "11.0.0",
+        "contentHash": "a2c4Kp55miXT6G+DSb75pczXQJHgNMzPyZEyMxrrKxuQrgvctcDWJWD9fVe/uGbQdu4Z0c3B7AVKp1DXmD64nQ=="
       },
       "Microsoft.Extensions.Logging.Abstractions": {
         "type": "Transitive",
-        "resolved": "8.0.3",
-        "contentHash": "dL0QGToTxggRLMYY4ZYX5AMwBb+byQBd/5dMiZE07Nv73o6I5Are3C7eQTh7K2+A4ct0PVISSr7TZANbiNb2yQ==",
+        "resolved": "11.0.0",
+        "contentHash": "MTMO2V1eT9Dm5VIpJGLNwIjAjoBErUlfuB+DEaZ0tb8J+Nf/Xlj8he5AztK9p1iOJPIyuBeOrVy2u/CSdsfzPw==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "8.0.2"
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "11.0.0",
+          "System.Diagnostics.DiagnosticSource": "11.0.0"
         }
       },
       "ShimSkiaSharp": {
@@ -318,6 +326,11 @@
           "Svg.Model": "5.1.1",
           "Svg.SceneGraph": "5.1.1"
         }
+      },
+      "System.Diagnostics.DiagnosticSource": {
+        "type": "Transitive",
+        "resolved": "11.0.0",
+        "contentHash": "+boRR9uSKiIPtFeRLGwO5xylhDF80xpwM+dmk5jgIqqeUKLbujGkGICMTKqQrBzKO6fIp8BU8DV6YZkQukqo3A=="
       }
     }
   }

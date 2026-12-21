@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.Threading.Tasks;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.Plugin.InternetSource.Ftp.Views;
-using SkyCD.SDK.Capabilities.Sources;
+
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;

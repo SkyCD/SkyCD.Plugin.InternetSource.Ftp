@@ -1,5 +1,5 @@
-using SkyCD.SDK.Capabilities.Sources;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.SDK.Sources.Live.Configuration;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Configuration;
 

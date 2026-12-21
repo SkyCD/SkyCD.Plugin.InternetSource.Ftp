@@ -1,7 +1,7 @@
-using SkyCD.SDK.Services;
-using SkyCD.SDK.Services.Exceptions;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.PluginData;
+using SkyCD.SDK.UI;
+using SkyCD.SDK.UI.Exceptions;
+using SkyCD.SDK.Database.Collections;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
 
@@ -15,7 +15,7 @@ internal static class RemoteCatalogTestSetup
 
         public IPluginSettingsCollection<TSettings, TId> GetSettingsCollection<TSettings, TId>() where TSettings : class, IModel<TId>, new() where TId : notnull => throw new System.NotSupportedException();
 
-        public IPluginTemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull =>
+        public ITemporaryCollection<TRecord, TId> CreateTemporaryCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull =>
             throw new System.NotSupportedException();
 
         public IPluginCollection<TRecord, TId> GetCollection<TRecord, TId>(string name) where TRecord : class, IModel<TId> where TId : notnull

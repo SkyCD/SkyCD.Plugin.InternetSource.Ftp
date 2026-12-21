@@ -1,8 +1,8 @@
-using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Sources.Live.Configuration;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using SkyCD.SDK.Capabilities.Configuration;
+using SkyCD.SDK.UI.Configuration;
 using SkyCD.UI.Controls.Inputs;
 using Xunit;
 
