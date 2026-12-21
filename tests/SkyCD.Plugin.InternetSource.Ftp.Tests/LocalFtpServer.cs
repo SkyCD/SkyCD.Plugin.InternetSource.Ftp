@@ -9,7 +9,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
 

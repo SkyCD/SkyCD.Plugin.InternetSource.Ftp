@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Renci.SshNet.Sftp;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 

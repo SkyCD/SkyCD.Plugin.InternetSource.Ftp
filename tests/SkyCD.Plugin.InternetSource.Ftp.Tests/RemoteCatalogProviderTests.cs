@@ -1,8 +1,7 @@
 using System.Linq;
 using Avalonia.Media;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.UI;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;

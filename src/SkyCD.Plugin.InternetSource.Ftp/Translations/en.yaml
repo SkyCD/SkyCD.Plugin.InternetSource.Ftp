@@ -1,0 +1,16 @@
+exceptions:
+  sky_cd:
+    plugin:
+      internet_source:
+        ftp:
+          exceptions:
+            remote_authentication_exception: "{0} authentication failed. Check the user name and password."
+            remote_connection_exception: "Could not connect to the {0} server {1}."
+            remote_directory_not_found_exception: "The remote directory was not found: {0}"
+            remote_listing_not_supported_exception: "The {0} server did not return a directory listing for '{1}'."
+            remote_platform_not_supported_exception: "{0} sources are only supported on Windows."
+            remote_host_key_exception: "The SSH host key of {0} is unknown or has changed. Fingerprint: {1}. Confirm the host key before connecting."
+            remote_certificate_validation_exception: "The TLS certificate of {0} could not be validated."
+            remote_tls_handshake_exception: "The TLS handshake with {0} failed."
+            remote_tls_upgrade_exception: "The server {0} rejected the TLS upgrade (AUTH TLS)."
+            remote_tls_data_protection_exception: "The server {0} rejected the protected data channel (PROT P)."

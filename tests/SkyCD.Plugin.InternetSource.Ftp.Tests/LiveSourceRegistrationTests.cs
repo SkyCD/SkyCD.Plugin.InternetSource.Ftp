@@ -1,10 +1,12 @@
-using SkyCD.SDK.Properties;
+using SkyCD.SDK.Sources.Live;
+using SkyCD.SDK.Database.Catalog.Properties;
 using System.Globalization;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog;
+using SkyCD.SDK.Database.Catalog.Items;
+using SkyCD.SDK.Database.Collections;
 using System.Text.Json;
 using SkyCD.Plugin.InternetSource.Ftp.Configuration;
-using SkyCD.SDK.Capabilities.Sources;
+using SkyCD.SDK.Sources.Live.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,11 +15,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Configuration;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
-using SkyCD.SDK.Services;
+
+using SkyCD.SDK.UI.Configuration;
+using SkyCD.Plugin.InternetSource.Ftp.Exceptions;
+
 using Xunit;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
@@ -31,7 +32,7 @@ public sealed class LiveSourceRegistrationTests
         var settings = FtpInternetSource.CreateSettings(location,
             new RemoteCredentials("alice", "unused", false, RemoteAuthMethod.PrivateKey, "/keys/id", "passphrase"), true);
         var properties = CreateConfigurationProperties(settings);
-        var configuration = Assert.IsType<FtpSourceConfiguration>(properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
+        var configuration = Assert.IsType<FtpSourceConfiguration>(properties[SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
         Assert.Equal("sftp", configuration.ConnectionType);
         Assert.Equal("example.com", configuration.Host);
         Assert.Equal(2222, configuration.Port);
@@ -58,7 +59,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogItem("source", "Feed", CatalogItemKind.Folder)
         {
             SourceType = "ftp",
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
 
         await provider.RegisterAsync(folder, CancellationToken.None);
@@ -73,23 +74,30 @@ public sealed class LiveSourceRegistrationTests
         catalog.Deletes.Clear();
         await provider.RegisterAsync(folder with
         {
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.ApplyConfigurationPatch(folder, initialScan))
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(LiveSourceRegistrationTests.ApplyConfigurationPatch(folder, initialScan))
         }, CancellationToken.None);
         Assert.Empty(catalog.Writes);
         Assert.Empty(catalog.Deletes);
 
-        var files = Assert.IsAssignableFrom<IRemoteCatalogFileSession>(provider);
+        var files = Assert.IsAssignableFrom<IInternetSourceCapability>(provider);
+        Assert.True(await files.ExistsAsync(entry));
+        Assert.False(await files.ExistsAsync(entry with
+        {
+            Properties = new() { [KnownPropertyKeys.LiveSourceRecordId] = "/source/pub/nested/missing.txt" }
+        }));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => files.ExistsAsync(entry, new CancellationToken(true)));
         using var destination = new MemoryStream();
         await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
-            files.CopyFileToAsync("/source/other/report.txt", destination, CancellationToken.None));
+            files.DownloadAsync(new CatalogItem("test", "file", CatalogItemKind.File) { Properties = new() { [KnownPropertyKeys.LiveSourceRecordId] = "/source/other/report.txt" } }, destination, CancellationToken.None));
         Assert.Empty(destination.ToArray());
 
-        await files.CopyFileToAsync(entry.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId)!, destination, CancellationToken.None);
+        await files.DownloadAsync(entry, destination, CancellationToken.None);
         Assert.Equal(new byte[] { 42 }, destination.ToArray());
 
         await provider.UnregisterAsync(folder.Id, CancellationToken.None);
+        Assert.False(await files.ExistsAsync(entry));
         await Assert.ThrowsAsync<RemoteDirectoryNotFoundException>(() =>
-            files.CopyFileToAsync(entry.Properties.GetValue<string>(KnownPropertyKeys.LiveSourceRecordId)!, destination, CancellationToken.None));
+            files.DownloadAsync(entry, destination, CancellationToken.None));
 
     }
 
@@ -111,7 +119,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogItem("scripted", "Reports", CatalogItemKind.Folder)
         {
             SourceType = "ftp",
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
 
         await provider.RegisterAsync(folder, CancellationToken.None);
@@ -134,7 +142,7 @@ public sealed class LiveSourceRegistrationTests
         var folder = new CatalogItem("source", "Feed", CatalogItemKind.Folder)
         {
             SourceType = "ftp",
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
 
         await Assert.ThrowsAsync<RemoteConnectionException>(
@@ -159,7 +167,7 @@ public sealed class LiveSourceRegistrationTests
     internal static IReadOnlyDictionary<string, object?> CreateConfigurationProperties(IReadOnlyDictionary<string, string?> settings) =>
         new Dictionary<string, object?>
         {
-            [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new FtpSourceConfiguration
+            [SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.LiveSourceConfiguration] = new FtpSourceConfiguration
             {
                 ConnectionType = settings["connectionType"],
                 Host = settings["host"],
@@ -178,13 +186,13 @@ public sealed class LiveSourceRegistrationTests
 
     internal static IReadOnlyDictionary<string, object?> ApplyConfigurationPatch(CatalogItem folder, CatalogItem patch)
     {
-        var configuration = Assert.IsType<FtpSourceConfiguration>(folder.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
-        var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(patch.Properties[SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
+        var configuration = Assert.IsType<FtpSourceConfiguration>(folder.Properties[SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
+        var fields = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(patch.Properties[SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.LiveSourceConfiguration]);
         var json = JsonSerializer.SerializeToNode(configuration, JsonSerializerOptions.Web)!.AsObject();
         json["initialScanComplete"] = Assert.IsType<bool>(fields["initialScanComplete"]);
         return new Dictionary<string, object?>
         {
-            [SkyCD.SDK.Properties.KnownPropertyKeys.LiveSourceConfiguration] = json.Deserialize<FtpSourceConfiguration>(JsonSerializerOptions.Web)
+            [SkyCD.SDK.Database.Catalog.Properties.KnownPropertyKeys.LiveSourceConfiguration] = json.Deserialize<FtpSourceConfiguration>(JsonSerializerOptions.Web)
         };
     }
 
@@ -231,7 +239,7 @@ public sealed class LiveSourceRegistrationTests
         public ICatalog CreateTemporary() => throw new NotSupportedException();
         public ICatalogItemsCollection Items => this;
 
-        public SkyCD.SDK.Properties.PropertiesCollection Properties { get; } = new();
+        public SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection Properties { get; } = new();
         public Task SaveAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         event EventHandler<ICatalog>? IQueryableCollection<ICatalog, string>.Changed { add { } remove { } }
         event EventHandler<CatalogItem>? IQueryableCollection<CatalogItem, string>.Changed { add { } remove { } }
@@ -257,7 +265,7 @@ public sealed class LiveSourceRegistrationTests
                 cancellationToken.ThrowIfCancellationRequested();
                 yield return new CatalogItem(owner + "-old", "old.txt", CatalogItemKind.File)
                 {
-                    Properties = new SkyCD.SDK.Properties.PropertiesCollection
+                    Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection
                     {
                         ["skycd.ftp_source_folder"] = owner,
                         ["skycd.ftp_record_id"] = "/pub/old.txt"

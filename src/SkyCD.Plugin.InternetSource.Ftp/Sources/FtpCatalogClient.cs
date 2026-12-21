@@ -6,9 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using FluentFTP;
 using FluentFTP.Exceptions;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
-using SkyCD.SDK.Services;
+using SkyCD.Plugin.InternetSource.Ftp.Sources;
+using SkyCD.Plugin.InternetSource.Ftp.Exceptions;
+using SkyCD.SDK.UI;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 

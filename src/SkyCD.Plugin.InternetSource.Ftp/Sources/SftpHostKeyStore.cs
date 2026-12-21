@@ -4,8 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
-using SkyCD.SDK.Collections;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.PluginData;
+using SkyCD.SDK.Database.Collections;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Sources;
 

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
-using SkyCD.SDK.Collections;
+using SkyCD.SDK.Database.PluginData;
 using System.Collections;
 using System.Linq.Expressions;
 using Xunit;

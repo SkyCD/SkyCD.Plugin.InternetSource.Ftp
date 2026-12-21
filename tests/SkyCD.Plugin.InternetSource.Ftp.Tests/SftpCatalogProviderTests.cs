@@ -1,5 +1,5 @@
 using System;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,9 +7,8 @@ using System.Linq;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using SkyCD.TestSupport;
 using Xunit;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
+
+using SkyCD.Plugin.InternetSource.Ftp.Exceptions;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
 
@@ -147,7 +146,7 @@ public sealed class SftpCatalogProviderTests : IDisposable
         var folder = new CatalogItem("sftp-test", "SFTP", CatalogItemKind.Folder)
         {
             SourceType = "sftp",
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
         await source.RegisterAsync(folder, CancellationToken.None);
         return catalog;

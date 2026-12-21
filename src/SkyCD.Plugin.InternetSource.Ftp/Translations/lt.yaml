@@ -1,0 +1,16 @@
+exceptions:
+  sky_cd:
+    plugin:
+      internet_source:
+        ftp:
+          exceptions:
+            remote_authentication_exception: "{0} autentifikacija nepavyko. Patikrinkite naudotojo vardą ir slaptažodį."
+            remote_connection_exception: "Nepavyko prisijungti prie {0} serverio {1}."
+            remote_directory_not_found_exception: "Nuotolinis aplankas nerastas: {0}"
+            remote_listing_not_supported_exception: "{0} serveris negrąžino aplanko „{1}“ sąrašo."
+            remote_platform_not_supported_exception: "{0} šaltiniai palaikomi tik Windows sistemoje."
+            remote_host_key_exception: "SSH pagrindinio kompiuterio {0} raktas nežinomas arba pasikeitė. Piršto atspaudas: {1}. Patvirtinkite raktą prieš prisijungdami."
+            remote_certificate_validation_exception: "Nepavyko patikrinti {0} TLS sertifikato."
+            remote_tls_handshake_exception: "TLS ryšio užmezgimas su {0} nepavyko."
+            remote_tls_upgrade_exception: "Serveris {0} atmetė TLS atnaujinimą (AUTH TLS)."
+            remote_tls_data_protection_exception: "Serveris {0} atmetė apsaugotą duomenų kanalą (PROT P)."

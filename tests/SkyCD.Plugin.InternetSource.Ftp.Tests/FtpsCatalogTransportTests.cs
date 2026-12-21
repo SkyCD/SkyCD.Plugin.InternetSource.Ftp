@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System;
 using System.IO;
 using System.Linq;
@@ -9,9 +9,8 @@ using System.Threading.Tasks;
 using FluentFTP;
 using SkyCD.Plugin.InternetSource.Ftp.Sources;
 using Xunit;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog;
-using SkyCD.SDK.Capabilities.Sources.RemoteCatalog.Exceptions;
+
+using SkyCD.Plugin.InternetSource.Ftp.Exceptions;
 
 namespace SkyCD.Plugin.InternetSource.Ftp.Tests;
 
@@ -139,7 +138,7 @@ public sealed class FtpsCatalogTransportTests
 
         AssertTarget(exception, server.Port);
         Assert.Equal(
-            RemoteCatalogMessages.Provider.Format(RemoteCatalogMessageKeys.CertificateValidationFailed, $"127.0.0.1:{server.Port}"),
+            string.Format("The TLS certificate of {0} could not be validated.", $"127.0.0.1:{server.Port}"),
             exception.Message);
         Assert.DoesNotContain(Password, exception.ToString(), StringComparison.Ordinal);
     }
@@ -159,7 +158,7 @@ public sealed class FtpsCatalogTransportTests
 
         AssertTarget(exception, server.Port);
         Assert.Equal(
-            RemoteCatalogMessages.Provider.Format(RemoteCatalogMessageKeys.TlsUpgradeRejected, $"127.0.0.1:{server.Port}"),
+            string.Format("The server {0} rejected the TLS upgrade (AUTH TLS).", $"127.0.0.1:{server.Port}"),
             exception.Message);
     }
 
@@ -176,7 +175,7 @@ public sealed class FtpsCatalogTransportTests
 
         AssertTarget(exception, server.Port);
         Assert.Equal(
-            RemoteCatalogMessages.Provider.Format(RemoteCatalogMessageKeys.TlsDataProtectionRejected, $"127.0.0.1:{server.Port}"),
+            string.Format("The server {0} rejected the protected data channel (PROT P).", $"127.0.0.1:{server.Port}"),
             exception.Message);
         Assert.DoesNotContain(Password, exception.ToString(), StringComparison.Ordinal);
     }
@@ -193,7 +192,7 @@ public sealed class FtpsCatalogTransportTests
 
         AssertTarget(exception, server.Port);
         Assert.Equal(
-            RemoteCatalogMessages.Provider.Format(RemoteCatalogMessageKeys.TlsHandshakeFailed, $"127.0.0.1:{server.Port}"),
+            string.Format("The TLS handshake with {0} failed.", $"127.0.0.1:{server.Port}"),
             exception.Message);
     }
 
@@ -255,7 +254,7 @@ public sealed class FtpsCatalogTransportTests
         var folder = new CatalogItem("ftps", "Protected folder", CatalogItemKind.Folder)
         {
             SourceType = "ftps",
-            Properties = new SkyCD.SDK.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
+            Properties = new SkyCD.SDK.Database.Catalog.Properties.PropertiesCollection(LiveSourceRegistrationTests.CreateConfigurationProperties(settings))
         };
 
         await source.RegisterAsync(folder, CancellationToken.None);
